@@ -29,6 +29,9 @@ PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+; Not the Start menu folder of the install it replaces: over 1.0.2 that is "PassVault", and the new
+; shortcuts went back into it right after [InstallDelete] had removed it.
+UsePreviousGroup=no
 DisableDirPage=no
 ; Modern style hides the welcome page by default. We want it: it is the one place to say
 ; up front that this needs a USB stick, before anyone gets halfway through.
