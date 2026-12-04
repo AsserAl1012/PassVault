@@ -5,7 +5,7 @@
         <!-- Where things stand: the stick, and this PC. -->
         <Border DockPanel.Dock="Top" Padding="32,18" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
             <StackPanel>
-                <TextBlock x:Name="State" FontSize="13" FontWeight="SemiBold" Text="PassVault" />
+                <TextBlock x:Name="State" FontSize="13" FontWeight="SemiBold" Text="Threeward" />
                 <TextBlock x:Name="Detail" FontSize="12" Opacity="0.7" />
             </StackPanel>
         </Border>
@@ -15,7 +15,7 @@
 
         <Panel>
             <StackPanel x:Name="NoStickPanel" Classes="Panel" HorizontalAlignment="Left">
-                <TextBlock Classes="Heading" Text="Plug your PassVault stick in" />
+                <TextBlock Classes="Heading" Text="Plug your Threeward stick in" />
                 <TextBlock x:Name="WhereText" Classes="Sub" />
             </StackPanel>
 

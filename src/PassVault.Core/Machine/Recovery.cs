@@ -143,7 +143,7 @@ public static class Recovery
     {
         var header = VaultFile.ReadHeader(vault);
         return string.Create(CultureInfo.InvariantCulture,
-            $"passvault-backup-{today:yyyy-MM-dd}-epoch{header.Epoch}-rev{header.Revision}.pv");
+            $"threeward-backup-{today:yyyy-MM-dd}-epoch{header.Epoch}-rev{header.Revision}.pv");
     }
 
     /// <summary>
@@ -162,7 +162,7 @@ public static class Recovery
         }
         catch (InvalidDataException)
         {
-            throw new UnlockException("That file is not a PassVault backup.");
+            throw new UnlockException("That file is not a Threeward backup.");
         }
 
         CryptographicOperations.ZeroMemory(Enrolment.OpenWithPhraseOrExplain(vault, phrase));

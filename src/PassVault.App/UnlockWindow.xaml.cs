@@ -77,7 +77,7 @@ public partial class UnlockWindow : Window
             // lower drive letter in silence and then saying "that is not your stick" is the
             // worst of both - say which one is being used so the other can be unplugged.
             if (setUp.Count > 1)
-                Say($"Two PassVault sticks are plugged in. Using {withVault.Root}. "
+                Say($"Two Threeward sticks are plugged in. Using {withVault.Root}. "
                     + $"Unplug it to use {setUp[1].Root} instead.", error: false);
             return;
         }
@@ -102,8 +102,8 @@ public partial class UnlockWindow : Window
             .Select(d => d.Name.TrimEnd('\\'))
             .ToList();
         DrivesFound.Text = letters.Count == 0
-            ? "PassVault cannot see any drives at all."
-            : $"Drives PassVault can see: {string.Join(", ", letters)}.  A stick formatted for "
+            ? "Threeward cannot see any drives at all."
+            : $"Drives Threeward can see: {string.Join(", ", letters)}.  A stick formatted for "
               + "Linux or a Mac gets no drive letter, and cannot be used.";
 
         Show(NoStickPanel);
@@ -510,7 +510,7 @@ public partial class UnlockWindow : Window
     /// </summary>
     private void OpenVault(byte[] masterKey)
     {
-        if (_stick is null) throw new UnlockException("Your PassVault stick is not plugged in.");
+        if (_stick is null) throw new UnlockException("Your Threeward stick is not plugged in.");
 
         var main = new MainWindow(_stick.Root, masterKey) { StartupNotice = _noticeForVault };
 

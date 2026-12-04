@@ -71,7 +71,7 @@ public partial class LicenceWindow : Window
 
         if (saved is null)
         {
-            Say("That does not look like a PassVault licence. Paste the whole block, including the "
+            Say("That does not look like a Threeward licence. Paste the whole block, including the "
                 + "BEGIN and END lines.");
             return;
         }

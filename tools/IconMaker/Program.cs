@@ -145,7 +145,7 @@ byte[] RenderWordmark(int height, int width, bool png)
         dc.Pop();
 
         var text = new FormattedText(
-            "PassVault", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            "Threeward", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"),
                          FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
             width * 0.122, new SolidColorBrush(Color.FromRgb(0xE8, 0xEA, 0xED)), 96);

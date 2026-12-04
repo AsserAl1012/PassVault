@@ -82,7 +82,7 @@ public static class MachineStore
     /// </summary>
     public static string DefaultFolder => OperatingSystem.IsWindows()
         ? FolderToUse(HomeFolder, OldDefaultFolder)
-        : Path.Combine(Known(Environment.SpecialFolder.LocalApplicationData), "passvault");
+        : Path.Combine(Known(Environment.SpecialFolder.LocalApplicationData), "threeward");
 
     private static string HomeFolder =>
         Path.Combine(Known(Environment.SpecialFolder.UserProfile), "PassVault");

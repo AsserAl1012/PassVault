@@ -54,7 +54,7 @@ public sealed class Settings
     public static string DefaultPath =>
         Environment.GetEnvironmentVariable("PASSVAULT_CONFIG") is { Length: > 0 } chosen ? chosen
         : OperatingSystem.IsWindows() ? Path.Combine(Machine.MachineStore.DefaultFolder, "config.toml")
-        : Path.Combine(Machine.MachineStore.Known(Environment.SpecialFolder.ApplicationData), "passvault", "config.toml");
+        : Path.Combine(Machine.MachineStore.Known(Environment.SpecialFolder.ApplicationData), "threeward", "config.toml");
 
     /// <summary>Read the file if there is one, then apply overrides like "lock.after_minutes=10".</summary>
     public static Settings Load(string? path = null, IEnumerable<string>? overrides = null)
@@ -95,7 +95,7 @@ public sealed class Settings
         BlockNetwork = YesNo(values, "linux.block_network", BlockNetwork);
 
         foreach (var (key, (_, where)) in values)
-            Problems.Add($"{where}: PassVault has no setting called \"{key}\" - a typo? It was ignored.");
+            Problems.Add($"{where}: Threeward has no setting called \"{key}\" - a typo? It was ignored.");
     }
 
     // ---- reading one value: each takes its key out of the dictionary, so what is left over is unknown ----
@@ -166,7 +166,7 @@ public sealed class Settings
             int eq = line.IndexOf('=');
             if (eq < 1)
             {
-                problems.Add($"{where}: PassVault reads lines like  key = value  and  [section]. This one was ignored.");
+                problems.Add($"{where}: Threeward reads lines like  key = value  and  [section]. This one was ignored.");
                 continue;
             }
 
@@ -233,8 +233,8 @@ public sealed class Settings
 
     /// <summary>What "passvault config init" writes: every setting, at its default, explained.</summary>
     public const string Template = """
-        # PassVault settings. Every line here is the default - change what you like, delete
-        # what you do not. A wrong value is put back to the nearest safe one and PassVault says so.
+        # Threeward settings. Every line here is the default - change what you like, delete
+        # what you do not. A wrong value is put back to the nearest safe one and Threeward says so.
         # Any setting can also be given once on the command line:  --set lock.after_minutes=10
 
         [lock]
@@ -267,10 +267,10 @@ public sealed class Settings
                                       # only read X11 windows. "wayland" or "x11" to choose yourself.
 
         [linux]
-        hide_memory = true            # your other programs cannot read PassVault's memory or attach to it,
+        hide_memory = true            # your other programs cannot read Threeward's memory or attach to it,
                                       # and it never leaves a crash dump (which would hold your passwords).
                                       # Not covered: the TPM and clipboard tools it starts, while they run.
-        block_network = true          # PassVault cannot open network connections itself - it never needs to.
+        block_network = true          # Threeward cannot open network connections itself - it never needs to.
                                       # Programs it talks to over local sockets (D-Bus, your desktop) still
                                       # can: this stops mistakes, not code that sets out to steal.
         """;

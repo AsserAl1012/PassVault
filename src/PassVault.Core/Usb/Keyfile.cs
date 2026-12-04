@@ -49,7 +49,7 @@ public sealed class Keyfile
     public static Keyfile FromBytes(byte[] bytes)
     {
         if (bytes.Length != Size || !bytes.AsSpan(0, 4).SequenceEqual(Magic))
-            throw new InvalidDataException("That is not a PassVault keyfile.");
+            throw new InvalidDataException("That is not a Threeward keyfile.");
 
         return new Keyfile(
             bytes[4..(4 + StickIdSize)],

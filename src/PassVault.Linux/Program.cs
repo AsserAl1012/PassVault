@@ -35,7 +35,7 @@ internal static class Program
         // Only where there is an X display to go to: a desktop without one (no XWayland) failed to open at all.
         var reader = Settings.Backend == "auto" && Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } && ScreenReaderOn();
         X11 = Settings.Backend == "x11" || reader;
-        if (reader) ProtectionProblems.Add("A screen reader is on, so PassVault uses X11 - where other programs can see "
+        if (reader) ProtectionProblems.Add("A screen reader is on, so Threeward uses X11 - where other programs can see "
                                            + "its window and your keys. Set look.backend = \"wayland\" to keep them hidden.");
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

@@ -16,7 +16,7 @@ public class LinuxProtectionTests
         if (!OperatingSystem.IsLinux()) return null;
         var home = Directory.CreateTempSubdirectory("pv-home-").FullName;
         var config = AppContext.BaseDirectory.Split(Path.DirectorySeparatorChar)[^3];   // Debug or Release
-        var cli = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "PassVault.Cli", "bin", config, "net10.0", "passvault.dll"));
+        var cli = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "PassVault.Cli", "bin", config, "net10.0", "threeward.dll"));
         try
         {
             var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };

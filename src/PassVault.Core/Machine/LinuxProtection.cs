@@ -61,14 +61,14 @@ public static class LinuxProtection
         else
         {
             if (Environment.GetEnvironmentVariable("DOTNET_EnableDiagnostics") != "0")
-                problems.Add("Other programs of yours could still load code into PassVault: it could not restart itself without .NET's debugging socket.");
+                problems.Add("Other programs of yours could still load code into Threeward: it could not restart itself without .NET's debugging socket.");
             if (prctl(PR_GET_DUMPABLE, 0, 0, 0, 0) != 0)
-                problems.Add("Linux refused to hide PassVault's memory from your other programs.");
+                problems.Add("Linux refused to hide Threeward's memory from your other programs.");
             if (Tracer() is { } tracer)
-                problems.Add($"Another program (process {tracer}) is attached to PassVault and can read everything in it. Close it, then start PassVault again.");
+                problems.Add($"Another program (process {tracer}) is attached to Threeward and can read everything in it. Close it, then start Threeward again.");
             foreach (var hook in new[] { "LD_PRELOAD", "DOTNET_STARTUP_HOOKS", "CORECLR_ENABLE_PROFILING" })
                 if (Environment.GetEnvironmentVariable(hook) is { Length: > 0 })
-                    problems.Add($"{hook} is set, so other code was loaded into PassVault when it started. Unset it unless you put it there.");
+                    problems.Add($"{hook} is set, so other code was loaded into Threeward when it started. Unset it unless you put it there.");
         }
 
         if (settings.BlockNetwork)
@@ -76,7 +76,7 @@ public static class LinuxProtection
             var why = NetworkNeeded(Environment.GetEnvironmentVariable("TPM2TOOLS_TCTI"),
                                     Environment.GetEnvironmentVariable("DISPLAY"), DesktopClipboard.Wayland);
             if (why is not null) problems.Add($"The network is left open: {why}");
-            else if (!BlockSockets()) problems.Add("Linux refused to block PassVault's network access (no seccomp filters here).");
+            else if (!BlockSockets()) problems.Add("Linux refused to block Threeward's network access (no seccomp filters here).");
         }
         return problems;
     }
@@ -96,10 +96,10 @@ public static class LinuxProtection
                 ? "memory    hidden from your other programs; no crash dumps (not the TPM and clipboard tools it starts)"
                 : "memory    readable by your other programs (linux.hide_memory is off, or Linux refused)",
             fd < 0
-                ? "network   blocked - PassVault cannot open network connections itself"
+                ? "network   blocked - Threeward cannot open network connections itself"
                 : "network   open (linux.block_network is off, or something here needs it)",
             scope == "0" || scope == "missing"
-                ? $"attaching  your other programs may attach to any program of yours, PassVault's helpers too (kernel.yama.ptrace_scope is {scope})"
+                ? $"attaching  your other programs may attach to any program of yours, Threeward's helpers too (kernel.yama.ptrace_scope is {scope})"
                 : $"attaching  only allowed for a program's own parent (kernel.yama.ptrace_scope is {scope})",
         ];
     }

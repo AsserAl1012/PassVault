@@ -9,10 +9,10 @@
 ; The app is published SELF-CONTAINED, so .NET is inside it. There is no runtime to
 ; download, nothing to agree to, and nothing to go wrong on a machine with no internet.
 
-#define AppName       "PassVault"
+#define AppName       "Threeward"
 #define AppVersion    "1.0.2"
-#define AppPublisher  "PassVault"
-#define AppExe        "PassVault.exe"
+#define AppPublisher  "Threeward"
+#define AppExe        "Threeward.exe"
 
 [Setup]
 AppId={{8F3C21D4-7B65-4E9A-9C18-2D4A6E0B51F7}
@@ -38,7 +38,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 OutputDir=..\dist
-OutputBaseFilename=PassVault-{#AppVersion}-setup
+OutputBaseFilename=Threeward-{#AppVersion}-setup
 SetupIconFile=..\brand\passvault.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -59,12 +59,19 @@ Name: "desktopicon"; Description: "Create a shortcut on the desktop"; GroupDescr
 [Files]
 Source: "..\dist\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+; Up to 1.0.2 the app was called PassVault. Installed over it, the old program and its shortcuts
+; would stay behind beside the new ones - two entries, one of them out of date.
+[InstallDelete]
+Type: files; Name: "{app}\PassVault.exe"
+Type: filesandordirs; Name: "{autoprograms}\PassVault"
+Type: files; Name: "{autodesktop}\PassVault.lnk"
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 ; For screen magnifiers and remote help, which cannot see PassVault while it is hidden from
 ; capture. A shortcut rather than a setting inside the app, so it can be found by someone who
 ; cannot see PassVault's window at all.
-Name: "{group}\{#AppName} (screen sharing allowed)"; Filename: "{app}\{#AppExe}"; Parameters: "--allow-screen-capture"; Comment: "Lets screen magnifiers, remote help and screen sharing see PassVault"
+Name: "{group}\{#AppName} (screen sharing allowed)"; Filename: "{app}\{#AppExe}"; Parameters: "--allow-screen-capture"; Comment: "Lets screen magnifiers, remote help and screen sharing see Threeward"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
@@ -72,12 +79,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "Open {#AppName} now"; Flags: nowait postinstall skipifsilent
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] on your computer.%n%nPassVault keeps your passwords in a file that only opens with your USB stick, this PC, and your PIN. Everything stays on your own machine - nothing is sent anywhere.%n%nYou will need a spare USB stick to finish setting up.
+WelcomeLabel2=This will install [name/ver] on your computer.%n%nThreeward keeps your passwords in a file that only opens with your USB stick, this PC, and your PIN. Everything stays on your own machine - nothing is sent anywhere.%n%nYou will need a spare USB stick to finish setting up.
 
 [Code]
 { Uninstalling must never take the vault with it.
 
-  %USERPROFILE%\PassVault holds this PC's setup and the spare copy of the encrypted
+  %USERPROFILE%\PassVault (the app's first name - kept, so existing set-ups go on working)
+  holds this PC's setup and the spare copy of the encrypted
   vault - the thing that saves you when the stick dies. Deleting it on uninstall would
   quietly destroy a backup the person does not know they are relying on, so we leave it
   and tell them where it is. }
@@ -93,7 +101,7 @@ begin
       silent uninstall - the one DEVELOPING.md uses, and the one winget runs - sat
       waiting for someone to press OK. Anyone clicking Uninstall still sees it. }
     if DirExists(DataDir) then
-      SuppressibleMsgBox('PassVault has been removed.' + #13#10 + #13#10 +
+      SuppressibleMsgBox('Threeward has been removed.' + #13#10 + #13#10 +
              'Your vault data has been left alone, including the spare copy of your ' +
              'encrypted vault:' + #13#10 + #13#10 +
              DataDir + #13#10 + #13#10 +

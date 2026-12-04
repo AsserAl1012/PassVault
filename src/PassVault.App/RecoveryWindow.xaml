@@ -1,7 +1,7 @@
 <Window x:Class="PassVault.App.RecoveryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PassVault - replace your stick" Height="680" Width="560"
+        Title="Threeward - replace your stick" Height="680" Width="560"
         Icon="passvault.ico" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="{StaticResource Void}" FontFamily="{StaticResource UiFont}" FontSize="13"
         TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
@@ -76,7 +76,7 @@
                     </Grid>
                 </Border>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
-                           Text="Anything already on the stick is left alone - PassVault only uses its own folder. A stick holding a different PassVault will be refused."/>
+                           Text="Anything already on the stick is left alone - Threeward only uses its own folder. A stick holding a different Threeward will be refused."/>
                 <Button x:Name="StickNext" Style="{StaticResource Primary}" Content="Continue"
                         Margin="0,20,0,0" IsEnabled="False" Click="OnStickNext"/>
             </StackPanel>

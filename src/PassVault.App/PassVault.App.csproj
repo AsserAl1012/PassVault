@@ -15,7 +15,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>..\..\brand\passvault.ico</ApplicationIcon>
-    <AssemblyName>PassVault</AssemblyName>
+    <AssemblyName>Threeward</AssemblyName>
     <Product>PassVault</Product>
     <Company>PassVault</Company>
     <Version>1.0.2</Version>
