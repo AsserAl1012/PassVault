@@ -7,11 +7,10 @@ namespace PassVault.Core.Machine;
 /// What Linux itself adds - settings [linux]:
 ///
 ///  - hide_memory: your other programs cannot read PassVault's memory or attach to it, and it never
-///    leaves a crash dump - which would hold your passwords, in a folder you can read. Not covered:
-///    the TPM and clipboard tools PassVault starts. While one runs, your other programs can read what
-///    passes through it - the PIN on its way to the chip - and while this PC is being set up the PIN
-///    sits for a moment in a file only you can read. Speaking to the chip directly, with no tool in
-///    between, would close that; it is not done yet.
+///    leaves a crash dump - which would hold your passwords, in a folder you can read. The PIN goes
+///    to the chip from PassVault itself (see LinuxChip), so that is covered too. Not covered: the
+///    clipboard tools PassVault starts. While one runs, your other programs can read what passes
+///    through it - the password on its way to the clipboard.
 ///  - block_network: PassVault cannot open network connections itself - it never needs to. Programs
 ///    it talks to over local sockets (D-Bus, systemd, your desktop, the name lookup service) still can,
 ///    so this stops mistakes and careless code, not code that sets out to steal.
@@ -73,8 +72,7 @@ public static class LinuxProtection
 
         if (settings.BlockNetwork)
         {
-            var why = NetworkNeeded(Environment.GetEnvironmentVariable("TPM2TOOLS_TCTI"),
-                                    Environment.GetEnvironmentVariable("DISPLAY"), DesktopClipboard.Wayland);
+            var why = NetworkNeeded(Environment.GetEnvironmentVariable("DISPLAY"), DesktopClipboard.Wayland);
             if (why is not null) problems.Add($"The network is left open: {why}");
             else if (!BlockSockets()) problems.Add("Linux refused to block Threeward's network access (no seccomp filters here).");
         }
@@ -93,7 +91,7 @@ public static class LinuxProtection
         return
         [
             hidden
-                ? "memory    hidden from your other programs; no crash dumps (not the TPM and clipboard tools it starts)"
+                ? "memory    hidden from your other programs; no crash dumps (not the clipboard tools it starts)"
                 : "memory    readable by your other programs (linux.hide_memory is off, or Linux refused)",
             fd < 0
                 ? "network   blocked - Threeward cannot open network connections itself"
@@ -111,14 +109,11 @@ public static class LinuxProtection
         => File.ReadLines("/proc/self/status").FirstOrDefault(l => l.StartsWith("TracerPid:"))?[10..].Trim() is { } pid && pid != "0" ? pid : null;
 
     /// <summary>
-    /// When the chip or the screen is reached over the network, blocking it would break PassVault:
-    /// a TPM simulator over TCP (TPM2TOOLS_TCTI=swtpm:... or mssim:...), or an X display forwarded
-    /// over SSH (DISPLAY=localhost:10.0) for the clipboard and the window.
+    /// When the screen is reached over the network, blocking it would break PassVault: an X display
+    /// forwarded over SSH (DISPLAY=localhost:10.0), for the clipboard and the window.
     /// </summary>
-    public static string? NetworkNeeded(string? tcti, string? display, bool wayland)
+    public static string? NetworkNeeded(string? display, bool wayland)
     {
-        if (tcti is not null && (tcti.StartsWith("swtpm") || tcti.StartsWith("mssim")))
-            return "TPM2TOOLS_TCTI reaches the chip over the network.";
         if (!wayland && display is not null && display.LastIndexOf(':') is var colon and > 0 && display[..colon] != "unix")
             return $"your X display is reached over the network (DISPLAY={display}).";
         return null;
@@ -126,9 +121,8 @@ public static class LinuxProtection
 
     /// <summary>
     /// A seccomp filter for every thread, now and later: socket() is refused for anything but local
-    /// (AF_UNIX: the desktop, D-Bus, the TPM's resource manager) and kernel (AF_NETLINK) sockets, and
-    /// io_uring, which can open sockets past the filter, is not there. Children - the TPM tools, the
-    /// clipboard tools - inherit it.
+    /// (AF_UNIX: the desktop, D-Bus) and kernel (AF_NETLINK) sockets, and io_uring, which can open
+    /// sockets past the filter, is not there. Children - the clipboard tools - inherit it.
     /// </summary>
     private static bool BlockSockets()
     {

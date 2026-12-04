@@ -118,14 +118,14 @@ public class UnlockerTests : IDisposable
         }
     }
 
-    /// <summary>Tools missing, or no permission: the PIN never reached the chip. Kept, ten of these switched the PIN off.</summary>
+    /// <summary>No permission, or no answer: the PIN never reached the chip. Kept, ten of these switched the PIN off.</summary>
     [Fact]
     public void A_chip_that_could_not_be_reached_gives_the_try_back()
     {
         SetUp();
 
         Assert.Throws<ChipUnavailableException>(() => Enrolment.UnlockWithPin(_pc, _stick, "4821",
-            _ => throw new ChipUnavailableException("PassVault needs tpm2-tools")));
+            _ => throw new ChipUnavailableException("Threeward cannot reach this PC's TPM chip")));
 
         Assert.Equal(0, MachineStore.Read(_pc).FailedAttempts);
     }

@@ -269,7 +269,7 @@ public sealed class Settings
         [linux]
         hide_memory = true            # your other programs cannot read Threeward's memory or attach to it,
                                       # and it never leaves a crash dump (which would hold your passwords).
-                                      # Not covered: the TPM and clipboard tools it starts, while they run.
+                                      # Not covered: the clipboard tools it starts, while they run.
         block_network = true          # Threeward cannot open network connections itself - it never needs to.
                                       # Programs it talks to over local sockets (D-Bus, your desktop) still
                                       # can: this stops mistakes, not code that sets out to steal.

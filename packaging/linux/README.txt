@@ -14,8 +14,8 @@ Two programs:
                   "threeward help" for its commands
 
 What it needs from your system (install.sh tells you if one is missing):
-  tpm2-tools      so your PC's chip can check your PIN
-  the tss group   to reach the chip: sudo usermod -aG tss $USER, then log in again
+  the tss group   to reach your PC's chip, which checks your PIN:
+                  sudo usermod -aG tss $USER, then log in again
   wl-clipboard    (Wayland) or xclip (X11), for copying passwords
 
 Settings: "threeward config init" writes ~/.config/threeward/config.toml with

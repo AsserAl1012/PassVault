@@ -146,7 +146,7 @@ public static class Enrolment
         }
         catch (ChipUnavailableException)
         {
-            // The PIN never reached the chip - tools missing, or no permission. Same reasoning.
+            // The PIN never reached the chip - no permission, or no answer. Same reasoning.
             GiveTryBack(folder, machine);
             throw;
         }
