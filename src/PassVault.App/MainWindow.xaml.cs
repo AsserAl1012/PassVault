@@ -600,7 +600,7 @@ public partial class MainWindow : Window
     {
         FileNotFoundException => "there is no vault on that drive",
         DirectoryNotFoundException => "that drive is not there any more",
-        UnauthorizedAccessException => "Windows would not let PassVault write to it",
+        UnauthorizedAccessException => "Windows would not let Threeward write to it",
         IOException => "the drive stopped responding",
         InvalidDataException => "the file there is damaged",
         _ => ex.Message,
@@ -764,7 +764,7 @@ public partial class MainWindow : Window
         var picker = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Save a backup of your vault",
-            Filter = "PassVault backup (*.pv)|*.pv",
+            Filter = "Threeward backup (*.pv)|*.pv",
             FileName = Recovery.SuggestBackupName(vault, DateTime.Now),
         };
 

@@ -99,8 +99,8 @@ public partial class RecoveryWindow : Window
     {
         var picker = new OpenFileDialog
         {
-            Title = "Pick your PassVault backup file",
-            Filter = "PassVault backup (*.pv)|*.pv|All files (*.*)|*.*",
+            Title = "Pick your Threeward backup file",
+            Filter = "Threeward backup (*.pv)|*.pv|All files (*.*)|*.*",
         };
         if (picker.ShowDialog() != true) return;
 
@@ -129,7 +129,7 @@ public partial class RecoveryWindow : Window
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            Say("That file is not a PassVault backup, or it is damaged.");
+            Say("That file is not a Threeward backup, or it is damaged.");
         }
     }
 

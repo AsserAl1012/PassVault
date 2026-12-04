@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Threeward
+GenericName=Password manager
+Comment=Your passwords, opened only with your USB stick, this PC's chip and your PIN
+# .NET's debugging socket is shut from the very start: see LinuxProtection.StartHidden.
+Exec=env DOTNET_EnableDiagnostics=0 @BIN@/threeward-gui
+Icon=threeward
+Terminal=false
+Categories=Utility;Security;
+Keywords=password;passwords;vault;security;
+StartupWMClass=threeward-gui

@@ -26,7 +26,7 @@ internal sealed class Tui
     private readonly IApplication _app;
     private readonly Settings _settings;
     private readonly string _folder = MachineStore.DefaultFolder;
-    private readonly Window _window = new() { Title = "PassVault" };
+    private readonly Window _window = new() { Title = "Threeward" };
     // Two lines, wrapped: the honest notices about this PC's chip are longer than one line.
     private readonly Label _message = new() { X = 1, Y = Pos.AnchorEnd(3), Width = Dim.Fill(1), Height = 2 };
 
@@ -131,10 +131,10 @@ internal sealed class Tui
         switch (here.Situation)
         {
             case Situation.NoStick:
-                Show("Plug your PassVault stick in",
+                Show("Plug your Threeward stick in",
                      Text("This screen notices it on its own."),
-                     Text($"PassVault looks in /media/{Environment.UserName} and /run/media/{Environment.UserName}, "
-                          + "and in sticks.extra_places in your settings ('passvault config')."));
+                     Text($"Threeward looks in /media/{Environment.UserName} and /run/media/{Environment.UserName}, "
+                          + "and in sticks.extra_places in your settings ('threeward config')."));
                 break;
             case Situation.NewStick: NewStickScreen(); break;
             case Situation.SetUpThisPc: EnrolScreen(); break;
@@ -153,7 +153,7 @@ internal sealed class Tui
         // Picking one in silence and then saying "that is not your stick" is the worst of both.
         // Added to the message, not over it: that said why this screen is up.
         if (here.OtherStick is { } other)
-            Say($"{_message.Text} Two PassVault sticks are plugged in. Using {_stick!.Root}. Unplug it to use {other.Root} instead.".TrimStart());
+            Say($"{_message.Text} Two Threeward sticks are plugged in. Using {_stick!.Root}. Unplug it to use {other.Root} instead.".TrimStart());
     }
 
     // ---- setting up a new stick, and this PC ----

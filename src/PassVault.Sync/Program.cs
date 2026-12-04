@@ -31,7 +31,7 @@ var app = builder.Build();
 app.MapGet("/", () => Results.Content($"""
     <!doctype html>
     <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>PassVault</title></head>
+    <title>Threeward</title></head>
     <body style="font-family:system-ui;background:#16181D;color:#E7EAEF;
                  display:grid;place-items:center;height:100vh;margin:0;text-align:center">
       <div>
@@ -44,7 +44,7 @@ app.MapGet("/", () => Results.Content($"""
 
 app.MapGet("/ping", () => Results.Ok(new { ok = true, host = Environment.MachineName }));
 
-Console.WriteLine("PassVault reachability probe\n");
+Console.WriteLine("Threeward reachability probe\n");
 Console.WriteLine("Open ONE of these on your phone, on the same Wi-Fi:\n");
 foreach (var address in LanAddresses())
 {

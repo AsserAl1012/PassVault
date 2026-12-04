@@ -35,7 +35,7 @@ public partial class UnlockView : UserControl
     public UnlockView()
     {
         InitializeComponent();
-        WhereText.Text = $"This screen notices it on its own. PassVault looks in /media/{Environment.UserName} and "
+        WhereText.Text = $"This screen notices it on its own. Threeward looks in /media/{Environment.UserName} and "
                          + $"/run/media/{Environment.UserName}, and in sticks.extra_places in your settings.";
         _watchStick.Tick += (_, _) => { if (!_busy && !_midFlow) Refresh(); };
         AttachedToVisualTree += (_, _) =>
@@ -104,7 +104,7 @@ public partial class UnlockView : UserControl
         }
 
         if (here.OtherStick is { } other)
-            SayMore($"Two PassVault sticks are plugged in. Using {_stick!.Root}. Unplug it to use {other.Root} instead.");
+            SayMore($"Two Threeward sticks are plugged in. Using {_stick!.Root}. Unplug it to use {other.Root} instead.");
     }
 
     private void Band(Arrival here)

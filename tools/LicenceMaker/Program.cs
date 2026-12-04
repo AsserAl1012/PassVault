@@ -27,7 +27,7 @@ return (args.Length == 0 ? "help" : args[0].ToLowerInvariant()) switch
 int Help()
 {
     Console.WriteLine("""
-        PassVault licence maker - the seller's tool, never shipped
+        Threeward licence maker - the seller's tool, never shipped
 
           keygen              make the signing key pair, once, and print the public half
           issue "<name>"      make a licence for somebody

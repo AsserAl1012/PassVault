@@ -63,12 +63,12 @@ catch (Exception ex) when (ex is InvalidOperationException or IOException or Una
 
 static int Help()
 {
-    Console.WriteLine("""
-        PassVault, in the console
+    Console.WriteLine($"""
+        Threeward {Current.Version}, in the console
 
-          (nothing)         open PassVault full screen in this terminal
+          (nothing)         open Threeward full screen in this terminal
 
-          find              show every USB stick PassVault can see
+          find              show every USB stick Threeward can see
           init   <drive>    set up a fresh stick, prints your 12 words
           enrol  <drive>    set this PC up: 12 words once, then choose a PIN
           status <drive>    what is on that stick, and how this PC is set up
@@ -84,7 +84,7 @@ static int Help()
         Once this PC is set up, list and add ask for your PIN.
         Before that, and any time the PIN is locked out, they ask for your 12 words.
 
-        Example:  PassVault.Cli enrol "E:\"      on Linux:  PassVault.Cli enrol "/media/you/STICK"
+        Example:  threeward enrol "E:\"      on Linux:  threeward enrol "/media/you/STICK"
         """);
     return 0;
 }
@@ -148,7 +148,7 @@ static int Find()
     }
 
     foreach (var stick in sticks)
-        Console.WriteLine($"  {stick}{(stick.IsSetUp ? "   <- PassVault is set up here" : "")}");
+        Console.WriteLine($"  {stick}{(stick.IsSetUp ? "   <- Threeward is set up here" : "")}");
 
     return 0;
 }
@@ -171,7 +171,7 @@ static int Init(string root)
         This is shown once and is not stored anywhere. It is the only way back in
         if the stick is lost or broken. Anyone who reads it owns your passwords.
 
-        Next:  PassVault.Cli enrol <drive>
+        Next:  threeward enrol <drive>
         """);
     return 0;
 }
@@ -187,7 +187,7 @@ static int Enrol(string root)
     }
     if (!VaultStorage.IsSetUp(root))
     {
-        Console.WriteLine($"{root} has no PassVault on it. Run:  PassVault.Cli init {root}");
+        Console.WriteLine($"{root} has no Threeward on it. Run:  threeward init {root}");
         return 1;
     }
 
@@ -207,6 +207,7 @@ static int Enrol(string root)
 
 static int Status(string root)
 {
+    Console.WriteLine($"Threeward {Current.Version}" + Environment.NewLine);
     if (LinuxProtection.Describe() is { Length: > 0 } protection)
         Console.WriteLine($"THIS PROGRAM\n  {string.Join("\n  ", protection)}\n");
 
@@ -224,7 +225,7 @@ static int Status(string root)
     }
     else
     {
-        Console.WriteLine($"STICK\n  {root} has no PassVault on it.");
+        Console.WriteLine($"STICK\n  {root} has no Threeward on it.");
     }
 
     var folder = MachineStore.DefaultFolder;
@@ -232,7 +233,7 @@ static int Status(string root)
 
     if (!MachineStore.IsEnrolled(folder))
     {
-        Console.WriteLine("  not set up. Run:  PassVault.Cli enrol <drive>");
+        Console.WriteLine("  not set up. Run:  threeward enrol <drive>");
         return 0;
     }
 
@@ -455,4 +456,8 @@ static string? Optional(string label)
 static class Current
 {
     public static Settings Settings { get; set; } = Settings.Load("");
+
+    /// <summary>"1.1.0" - for bug reports: the Linux programs show it nowhere else.</summary>
+    public static string Version => (System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute)?.InformationalVersion.Split('+')[0] ?? "?";
 }

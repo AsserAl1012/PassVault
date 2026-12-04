@@ -174,7 +174,7 @@ public class RecoveryTests : IDisposable
 
         var error = Assert.Throws<UnlockException>(() => Recovery.ReplaceStick(vault, _phrase, _newStick));
 
-        Assert.Contains("already holds a different PassVault", error.Message);
+        Assert.Contains("already holds a different Threeward vault", error.Message);
     }
 
     [Fact]
@@ -257,7 +257,7 @@ public class RecoveryTests : IDisposable
         File.WriteAllBytes(path, RandomNumberGenerator.GetBytes(500));
 
         var error = Assert.Throws<UnlockException>(() => Recovery.OpenBackup(path, _phrase));
-        Assert.Contains("not a PassVault backup", error.Message);
+        Assert.Contains("not a Threeward backup", error.Message);
     }
 
     [Fact]
@@ -265,6 +265,6 @@ public class RecoveryTests : IDisposable
     {
         var name = Recovery.SuggestBackupName(Recovery.FindVault(_pc, _oldStick).Vault, new DateTime(2026, 9, 19));
 
-        Assert.Equal("passvault-backup-2026-09-19-epoch1-rev2.pv", name);
+        Assert.Equal("threeward-backup-2026-09-19-epoch1-rev2.pv", name);
     }
 }

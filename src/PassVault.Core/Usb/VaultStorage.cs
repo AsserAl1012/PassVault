@@ -38,7 +38,7 @@ public static class VaultStorage
         // it up moved that vault to .bak, where the very next save deleted it.
         if (VaultExists(root))
             throw new InvalidOperationException(
-                "This stick already holds a PassVault vault, though its keyfile is missing. Setting it up "
+                "This stick already holds a Threeward vault, though its keyfile is missing. Setting it up "
                 + "again would throw that vault away - and your 12 words still open it.");
 
         Directory.CreateDirectory(FolderOn(root));
@@ -57,7 +57,7 @@ public static class VaultStorage
     {
         var path = KeyfilePathOn(root);
         if (!File.Exists(path))
-            throw new FileNotFoundException("There is no PassVault keyfile on this drive.", path);
+            throw new FileNotFoundException("There is no Threeward keyfile on this drive.", path);
 
         return Keyfile.FromBytes(File.ReadAllBytes(path));
     }

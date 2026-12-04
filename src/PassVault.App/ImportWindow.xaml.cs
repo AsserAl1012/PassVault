@@ -57,7 +57,7 @@ public partial class ImportWindow : Window
         // Said out loud, so nobody closes their old manager thinking their cards came across.
         if (_leftOut > 0)
             Summary.Text += $" {Plural(_leftOut, "other item")} {(_leftOut == 1 ? "stays" : "stay")} behind - "
-                            + "cards, identities, folders or deleted items. PassVault holds logins and notes.";
+                            + "cards, identities, folders or deleted items. Threeward holds logins and notes.";
 
         // Underscores doubled: in a checkbox label a single one marks a keyboard shortcut and
         // disappears, and Bitwarden and Proton both put underscores in their file names - the

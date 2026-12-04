@@ -162,7 +162,7 @@ public sealed class OpenVault
     {
         FileNotFoundException => "there is no vault there",
         DirectoryNotFoundException => "the stick is not there any more",
-        UnauthorizedAccessException => "this PC would not let PassVault write to it",
+        UnauthorizedAccessException => "this PC would not let Threeward write to it",
         InvalidDataException or System.Text.Json.JsonException => "the file there is damaged",
         _ => "the stick stopped responding",
     };

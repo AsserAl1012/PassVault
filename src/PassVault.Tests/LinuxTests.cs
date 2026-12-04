@@ -234,7 +234,7 @@ public class LinuxChipTests(SoftwareTpm tpm) : IClassFixture<SoftwareTpm>
     {
         if (!tpm.Running) return;
         var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { } r && Directory.Exists(r) ? r : Path.GetTempPath();
-        int Leftovers() => Directory.GetDirectories(runtime, "passvault-*").Length;
+        int Leftovers() => Directory.GetDirectories(runtime, "threeward-*").Length;
         int before = Leftovers();
 
         var made = DeviceSecret.Create(Pin);
@@ -258,7 +258,7 @@ public class LinuxPlaceTests
         var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } x
             ? x : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
 
-        Assert.Equal(Path.Combine(data, "passvault"), MachineStore.DefaultFolder);
+        Assert.Equal(Path.Combine(data, "threeward"), MachineStore.DefaultFolder);
     }
 
     /// <summary>

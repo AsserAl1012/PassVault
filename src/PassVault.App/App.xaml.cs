@@ -56,11 +56,11 @@ public partial class App : Application
         ClipboardGuard.ClearNow();
 
         MessageBox.Show(
-            "PassVault has hit a problem and has to close.\n\n"
+            "Threeward has hit a problem and has to close.\n\n"
             + e.Exception.Message
             + "\n\nYour vault is safe. Nothing is ever written over in place, so the file on your "
             + "stick is either the last good save or the one before it.",
-            "PassVault", MessageBoxButton.OK, MessageBoxImage.Error);
+            "Threeward", MessageBoxButton.OK, MessageBoxImage.Error);
 
         Shutdown();
     }

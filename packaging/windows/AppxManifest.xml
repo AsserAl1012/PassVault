@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Microsoft Store package. make-msix.ps1 fills in @VERSION@ and @PUBLISHER@: for the Store,
+  the publisher is the one Partner Center shows for the reserved name; for a local test, any CN.
+  One app only: packages with more than one were refused by certification (see LAUNCH.md), so the
+  "screen sharing allowed" tile of the Inno installer is not here.
+-->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="Threeward" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Threeward</DisplayName>
+    <PublisherDisplayName>Threeward</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Your passwords, opened only with your USB stick, this PC's security chip and your PIN.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-gb" />
+  </Resources>
+  <Applications>
+    <Application Id="Threeward" Executable="Threeward.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Threeward" Description="Your passwords, opened only with your USB stick, this PC's chip and your PIN."
+                          BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- A full desktop app. The Store lists this as "uses all system resources" for every such app. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

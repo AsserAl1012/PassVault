@@ -98,7 +98,7 @@ public static class Recovery
             var alreadyThere = VaultFile.ReadHeader(VaultStorage.ReadVault(newStickRoot));
             if (alreadyThere.VaultId != header.VaultId)
                 throw new UnlockException(
-                    $"{newStickRoot} already holds a different PassVault. Use an empty stick so nothing is lost.");
+                    $"{newStickRoot} already holds a different Threeward vault. Use an empty stick so nothing is lost.");
         }
 
         var oldMasterKey = Enrolment.OpenWithPhraseOrExplain(currentVault, oldPhrase);
@@ -143,7 +143,7 @@ public static class Recovery
     {
         var header = VaultFile.ReadHeader(vault);
         return string.Create(CultureInfo.InvariantCulture,
-            $"passvault-backup-{today:yyyy-MM-dd}-epoch{header.Epoch}-rev{header.Revision}.pv");
+            $"threeward-backup-{today:yyyy-MM-dd}-epoch{header.Epoch}-rev{header.Revision}.pv");
     }
 
     /// <summary>
@@ -162,7 +162,7 @@ public static class Recovery
         }
         catch (InvalidDataException)
         {
-            throw new UnlockException("That file is not a PassVault backup.");
+            throw new UnlockException("That file is not a Threeward backup.");
         }
 
         CryptographicOperations.ZeroMemory(Enrolment.OpenWithPhraseOrExplain(vault, phrase));

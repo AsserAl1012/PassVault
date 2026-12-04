@@ -82,7 +82,7 @@ public static class MachineStore
     /// </summary>
     public static string DefaultFolder => OperatingSystem.IsWindows()
         ? FolderToUse(HomeFolder, OldDefaultFolder)
-        : Path.Combine(Known(Environment.SpecialFolder.LocalApplicationData), "passvault");
+        : Path.Combine(Known(Environment.SpecialFolder.LocalApplicationData), "threeward");
 
     private static string HomeFolder =>
         Path.Combine(Known(Environment.SpecialFolder.UserProfile), "PassVault");
@@ -182,7 +182,7 @@ public static class MachineStore
             }
         }
 
-        throw new FileNotFoundException("This machine is not set up for PassVault.", path);
+        throw new FileNotFoundException("This machine is not set up for Threeward.", path);
     }
 
     public static void Write(string folder, MachineFile machine)

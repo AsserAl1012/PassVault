@@ -1,8 +1,27 @@
-# How PassVault looks
+# How Threeward looks
 
 Dark graphite, hairline edges, and one brass colour that appears **only** where something is
 live or where something commits. Nothing else on a Windows desktop looks quite like it, and
 almost all of it lives in one file — `src/PassVault.App/App.xaml`.
+
+Threeward was called PassVault until version 1.0.2. The code keeps that name — namespaces,
+project folders (`src/PassVault.App` and the rest) and the brand files — so the paths here are
+right as they are.
+
+## Which app this is about
+
+This file is the **Windows app** (`src/PassVault.App`, WPF). Everything below is about it.
+
+The **Linux window app** (`src/PassVault.Linux`, Avalonia) does not use these tokens yet. It is
+plain Avalonia with its Fluent 2 theme: light or dark as the desktop is (or as `look.theme`
+says), text at `look.font_size`, and one window — the unlock screen, then the vault, then the
+unlock screen again on lock. Every box and button there has a spoken name for screen readers.
+Why it uses X11 when a screen reader is on is in [DESIGN.md](DESIGN.md#wayland-first-x11-for-screen-readers).
+
+The **terminal app** (`threeward` with nothing after it) is Terminal.Gui, all from the keyboard:
+`/` search, `c` copy password, `u` copy username, `r` show, `n` new, `e` edit, `d` delete,
+Ctrl+L lock, `q` quit. In the edit screen Ctrl+S saves, Cancel leaves, and Esc only says how to
+leave — it is Terminal.Gui's quit key, and pressed there it once closed the whole app.
 
 ## The rules
 
@@ -102,6 +121,9 @@ Seven named entries. Anything not on this list does not animate.
       in a labelled box below a duplicate of itself.
 - [x] **Message lifetimes.** A success clears itself after 4 seconds; anything you must act on
       stays until you act; no timer ever clears an error.
+- [x] **The 12 words, read aloud.** A screen reader announces each word in the lists as
+      *"Word 1 of 12: half"*. Shown as plain anonymous objects, it read out
+      *"{ Number = 1, Word = half }"* (checked with UI Automation, which Narrator and NVDA use).
 
 ## Site icons, and why they are bundled
 

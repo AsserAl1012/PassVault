@@ -343,7 +343,7 @@ public static class Enrolment
     {
         if (VaultStorage.IsSetUp(stickRoot)) return;
 
-        var which = expectedShortId is null ? "Your PassVault stick" : $"Your PassVault stick ({expectedShortId})";
+        var which = expectedShortId is null ? "Your Threeward stick" : $"Your Threeward stick ({expectedShortId})";
         throw new UnlockException(
             Directory.Exists(stickRoot)
                 ? $"{which} is not at {stickRoot} - there is no vault there. Plug the right stick in."

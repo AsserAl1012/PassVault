@@ -1,7 +1,7 @@
 <Window x:Class="PassVault.App.RecoveryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PassVault - replace your stick" Height="680" Width="560"
+        Title="Threeward - replace your stick" Height="680" Width="560"
         Icon="passvault.ico" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="{StaticResource Void}" FontFamily="{StaticResource UiFont}" FontSize="13"
         TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
@@ -46,7 +46,7 @@
             <!-- 2. the old 12 words -->
             <StackPanel x:Name="PhrasePanel" Visibility="Collapsed" VerticalAlignment="Top">
                 <TextBlock Text="Your current 12 words" Style="{StaticResource Label}"/>
-                <TextBox x:Name="PhraseBox" Height="86" TextWrapping="Wrap" AcceptsReturn="True"
+                <TextBox x:Name="PhraseBox" AutomationProperties.Name="Your 12 words" Height="86" TextWrapping="Wrap" AcceptsReturn="True"
                          FontFamily="Consolas" VerticalContentAlignment="Top"/>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
                            Text="These are the words you have now. You will be given new ones at the end."/>
@@ -76,7 +76,7 @@
                     </Grid>
                 </Border>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
-                           Text="Anything already on the stick is left alone - PassVault only uses its own folder. A stick holding a different PassVault will be refused."/>
+                           Text="Anything already on the stick is left alone - Threeward only uses its own folder. A stick holding a different Threeward will be refused."/>
                 <Button x:Name="StickNext" Style="{StaticResource Primary}" Content="Continue"
                         Margin="0,20,0,0" IsEnabled="False" Click="OnStickNext"/>
             </StackPanel>
@@ -84,10 +84,10 @@
             <!-- 4. a PIN for this PC -->
             <StackPanel x:Name="PinPanel" Visibility="Collapsed" VerticalAlignment="Top">
                 <TextBlock Text="PIN for this PC - 4 to 12 digits" Style="{StaticResource Label}"/>
-                <PasswordBox x:Name="NewPinBox" MaxLength="12" FontSize="20" PasswordChar="*"
+                <PasswordBox x:Name="NewPinBox" AutomationProperties.Name="New PIN" MaxLength="12" FontSize="20" PasswordChar="*"
                              HorizontalContentAlignment="Center"/>
                 <TextBlock Text="Type it again" Style="{StaticResource Label}" Margin="0,14,0,5"/>
-                <PasswordBox x:Name="NewPinAgainBox" MaxLength="12" FontSize="20" PasswordChar="*"
+                <PasswordBox x:Name="NewPinAgainBox" AutomationProperties.Name="New PIN again" MaxLength="12" FontSize="20" PasswordChar="*"
                              HorizontalContentAlignment="Center" KeyDown="OnPinKey"/>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
                            Text="The new keys mean this PC has to be set up again. Any other PC you use will need its 12 words once too."/>

@@ -174,9 +174,9 @@ public static class LinuxChip
         var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         var root = Directory.Exists(runtime) ? runtime
                  : Directory.Exists("/dev/shm") ? "/dev/shm"
-                 : throw new ChipUnavailableException("PassVault found no memory-only folder for the chip's working files, "
+                 : throw new ChipUnavailableException("Threeward found no memory-only folder for the chip's working files, "
                                                       + "and will not put your PIN on the disk. Run it from your desktop session.");
-        var dir = Path.Combine(root, "passvault-" + Guid.NewGuid().ToString("N"));
+        var dir = Path.Combine(root, "threeward-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return dir;
     }
@@ -205,7 +205,7 @@ public static class LinuxChip
         catch (Win32Exception)
         {
             throw new ChipUnavailableException(
-                "PassVault needs tpm2-tools to use this PC's TPM chip. Install it - for example: sudo apt install tpm2-tools");
+                "Threeward needs tpm2-tools to use this PC's TPM chip. Install it - for example: sudo apt install tpm2-tools");
         }
 
         using (process)
@@ -223,7 +223,7 @@ public static class LinuxChip
             var said = errors.Result;
             if (said.Contains("Permission denied"))
                 throw new ChipUnavailableException(
-                    "PassVault cannot reach this PC's TPM chip. Add yourself to the tss group (sudo usermod -aG tss $USER), then log out and back in.");
+                    "Threeward cannot reach this PC's TPM chip. Add yourself to the tss group (sudo usermod -aG tss $USER), then log out and back in.");
             throw new ChipSaidNo(tool, said);
         }
     }

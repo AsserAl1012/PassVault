@@ -1,0 +1,6 @@
+<Project>
+  <!-- The version of every program, in one place. The installer has its own copy: installer/PassVault.iss. -->
+  <PropertyGroup>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+</Project>
