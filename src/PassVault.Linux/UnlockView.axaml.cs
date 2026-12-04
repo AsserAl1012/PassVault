@@ -44,10 +44,11 @@ public partial class UnlockView : UserControl
             _watchStick.Start();
             // Once a run. Written only to the terminal, a desktop launch showed them nowhere - and a
             // stricter setting the file got wrong was silently not in force.
-            if (Program.Settings.Problems.Count > 0 && !_toldSettings)
+            if (!_toldSettings)
             {
                 _toldSettings = true;
-                SayMore("Settings: " + string.Join(" ", Program.Settings.Problems));
+                if (Program.Settings.Problems.Count > 0) SayMore("Settings: " + string.Join(" ", Program.Settings.Problems));
+                if (Program.ProtectionProblems.Count > 0) SayMore("Protection: " + string.Join(" ", Program.ProtectionProblems));
             }
         };
         DetachedFromVisualTree += (_, _) => _watchStick.Stop();
@@ -349,6 +350,7 @@ public partial class UnlockView : UserControl
     {
         Message.Text = text;
         Message.Classes.Set("Bad", bad && text.Length > 0);
+        Message.IsVisible = text.Length > 0;   // empty, screen readers announced it as "TextBlock"
     }
 
     /// <summary>Added to what is said already: it said why this screen is up, and replacing it lost that.</summary>

@@ -200,6 +200,15 @@ public class SettingsReviewTests : IDisposable
         Assert.Equal(["D:\\Sticks", "/mnt/a \"b\""], good.ExtraStickPlaces);
     }
 
+    /// <summary>"--set look.backend=x11" was refused: a choice had to be quoted, which nobody does on a command line.</summary>
+    [Fact]
+    public void A_choice_given_on_the_command_line_needs_no_quotes()
+    {
+        var s = Settings.Load(_file, ["look.theme=dark", "look.backend=\"x11\""]);
+        Assert.Equal(("dark", "x11"), (s.Theme, s.Backend));
+        Assert.Empty(s.Problems);
+    }
+
     [Fact]
     public void A_setting_written_twice_is_pointed_out()
     {

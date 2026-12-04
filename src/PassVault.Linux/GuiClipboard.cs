@@ -62,6 +62,9 @@ internal static class GuiClipboard
         return true;
     }
 
+    /// <summary>This window is on Wayland - not on X11, where it can change the clipboard from behind.</summary>
+    private static bool OnWayland => DesktopClipboard.Wayland && !Program.X11;
+
     /// <summary>For each click or key in the window: a wipe that could not happen yet happens now.</summary>
     public static Task WipeIfDue() => _due ? _wiping = Wipe() : Task.CompletedTask;
 
@@ -69,7 +72,7 @@ internal static class GuiClipboard
     /// Said with each copy when it applies: with no wl-clipboard under Wayland, the password stays
     /// on the clipboard while the user is in another window - until they click or type in PassVault.
     /// </summary>
-    public static string? Limit => DesktopClipboard.Wayland && !DesktopClipboard.CanReach
+    public static string? Limit => OnWayland && !DesktopClipboard.CanReach
         ? " Install wl-clipboard, so it clears while you are in another window too - until then, it clears the next time you click or type in PassVault."
         : null;
 
@@ -91,7 +94,7 @@ internal static class GuiClipboard
         bool inFront = Touched && (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.IsActive == true;
         if (inFront || !await Task.Run(() => DesktopClipboard.WipeIf(ours)))
         {
-            if (!inFront && DesktopClipboard.Wayland)
+            if (!inFront && OnWayland)
             {
                 if (DesktopClipboard.CanReach)   // behind the lock screen, say: the tools could not get in yet
                     DispatcherTimer.RunOnce(() => { if (ReferenceEquals(_ours, ours)) _wiping = Wipe(); }, TimeSpan.FromSeconds(3));

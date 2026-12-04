@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PassVault.Core\PassVault.Core.csproj" />
+    <!-- Built, not referenced: LinuxProtectionTests runs it as a program of its own. -->
+    <ProjectReference Include="..\PassVault.Cli\PassVault.Cli.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>
