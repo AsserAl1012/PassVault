@@ -56,10 +56,10 @@
                 </Border>
 
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,16,0,0" TextWrapping="Wrap"
-                           Text="One payment. Not a subscription. It never expires, works offline forever, and if this project is ever abandoned the source code gets published so it cannot die on you."/>
+                           Text="One payment of &#163;25. Not a subscription. It never expires, works offline forever, and pays for support and what is built next. Threeward is open source under the GPL, so it cannot die on you."/>
 
                 <TextBlock Text="Already have a licence? Paste it here" Style="{StaticResource Label}" Margin="0,20,0,6"/>
-                <TextBox x:Name="PasteBox" Height="92" TextWrapping="Wrap" AcceptsReturn="True"
+                <TextBox x:Name="PasteBox" AutomationProperties.Name="Paste your licence here" Height="92" TextWrapping="Wrap" AcceptsReturn="True"
                          FontFamily="{StaticResource MonoFont}" FontSize="11"
                          VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
 

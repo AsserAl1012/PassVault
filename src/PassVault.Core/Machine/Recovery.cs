@@ -98,7 +98,7 @@ public static class Recovery
             var alreadyThere = VaultFile.ReadHeader(VaultStorage.ReadVault(newStickRoot));
             if (alreadyThere.VaultId != header.VaultId)
                 throw new UnlockException(
-                    $"{newStickRoot} already holds a different PassVault. Use an empty stick so nothing is lost.");
+                    $"{newStickRoot} already holds a different Threeward vault. Use an empty stick so nothing is lost.");
         }
 
         var oldMasterKey = Enrolment.OpenWithPhraseOrExplain(currentVault, oldPhrase);

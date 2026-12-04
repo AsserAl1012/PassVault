@@ -70,10 +70,10 @@ internal static class GuiClipboard
 
     /// <summary>
     /// Said with each copy when it applies: with no wl-clipboard under Wayland, the password stays
-    /// on the clipboard while the user is in another window - until they click or type in PassVault.
+    /// on the clipboard while the user is in another window - until they click or type in Threeward.
     /// </summary>
     public static string? Limit => OnWayland && !DesktopClipboard.CanReach
-        ? " Install wl-clipboard, so it clears while you are in another window too - until then, it clears the next time you click or type in PassVault."
+        ? " Install wl-clipboard, so it clears while you are in another window too - until then, it clears the next time you click or type in Threeward."
         : null;
 
     /// <summary>

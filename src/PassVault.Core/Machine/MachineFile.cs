@@ -182,7 +182,7 @@ public static class MachineStore
             }
         }
 
-        throw new FileNotFoundException("This machine is not set up for PassVault.", path);
+        throw new FileNotFoundException("This machine is not set up for Threeward.", path);
     }
 
     public static void Write(string folder, MachineFile machine)

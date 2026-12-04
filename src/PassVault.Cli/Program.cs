@@ -63,8 +63,8 @@ catch (Exception ex) when (ex is InvalidOperationException or IOException or Una
 
 static int Help()
 {
-    Console.WriteLine("""
-        Threeward, in the console
+    Console.WriteLine($"""
+        Threeward {Current.Version}, in the console
 
           (nothing)         open Threeward full screen in this terminal
 
@@ -207,6 +207,7 @@ static int Enrol(string root)
 
 static int Status(string root)
 {
+    Console.WriteLine($"Threeward {Current.Version}" + Environment.NewLine);
     if (LinuxProtection.Describe() is { Length: > 0 } protection)
         Console.WriteLine($"THIS PROGRAM\n  {string.Join("\n  ", protection)}\n");
 
@@ -455,4 +456,8 @@ static string? Optional(string label)
 static class Current
 {
     public static Settings Settings { get; set; } = Settings.Load("");
+
+    /// <summary>"1.1.0" - for bug reports: the Linux programs show it nowhere else.</summary>
+    public static string Version => (System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .FirstOrDefault() as System.Reflection.AssemblyInformationalVersionAttribute)?.InformationalVersion.Split('+')[0] ?? "?";
 }

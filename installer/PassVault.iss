@@ -10,7 +10,7 @@
 ; download, nothing to agree to, and nothing to go wrong on a machine with no internet.
 
 #define AppName       "Threeward"
-#define AppVersion    "1.0.2"
+#define AppVersion    "1.1.0"
 #define AppPublisher  "Threeward"
 #define AppExe        "Threeward.exe"
 

@@ -174,7 +174,7 @@ public class RecoveryTests : IDisposable
 
         var error = Assert.Throws<UnlockException>(() => Recovery.ReplaceStick(vault, _phrase, _newStick));
 
-        Assert.Contains("already holds a different PassVault", error.Message);
+        Assert.Contains("already holds a different Threeward vault", error.Message);
     }
 
     [Fact]

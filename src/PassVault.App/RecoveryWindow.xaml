@@ -46,7 +46,7 @@
             <!-- 2. the old 12 words -->
             <StackPanel x:Name="PhrasePanel" Visibility="Collapsed" VerticalAlignment="Top">
                 <TextBlock Text="Your current 12 words" Style="{StaticResource Label}"/>
-                <TextBox x:Name="PhraseBox" Height="86" TextWrapping="Wrap" AcceptsReturn="True"
+                <TextBox x:Name="PhraseBox" AutomationProperties.Name="Your 12 words" Height="86" TextWrapping="Wrap" AcceptsReturn="True"
                          FontFamily="Consolas" VerticalContentAlignment="Top"/>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
                            Text="These are the words you have now. You will be given new ones at the end."/>
@@ -84,10 +84,10 @@
             <!-- 4. a PIN for this PC -->
             <StackPanel x:Name="PinPanel" Visibility="Collapsed" VerticalAlignment="Top">
                 <TextBlock Text="PIN for this PC - 4 to 12 digits" Style="{StaticResource Label}"/>
-                <PasswordBox x:Name="NewPinBox" MaxLength="12" FontSize="20" PasswordChar="*"
+                <PasswordBox x:Name="NewPinBox" AutomationProperties.Name="New PIN" MaxLength="12" FontSize="20" PasswordChar="*"
                              HorizontalContentAlignment="Center"/>
                 <TextBlock Text="Type it again" Style="{StaticResource Label}" Margin="0,14,0,5"/>
-                <PasswordBox x:Name="NewPinAgainBox" MaxLength="12" FontSize="20" PasswordChar="*"
+                <PasswordBox x:Name="NewPinAgainBox" AutomationProperties.Name="New PIN again" MaxLength="12" FontSize="20" PasswordChar="*"
                              HorizontalContentAlignment="Center" KeyDown="OnPinKey"/>
                 <TextBlock Style="{StaticResource Sub}" FontSize="12" Margin="2,12,0,0" TextWrapping="Wrap"
                            Text="The new keys mean this PC has to be set up again. Any other PC you use will need its 12 words once too."/>

@@ -1,2 +1,5 @@
 src/PassVault.Core/Resources/english.txt -text
 * text=auto
+# Shell scripts and Linux menu entries run on Linux: Windows line endings would break them.
+*.sh text eol=lf
+*.desktop text eol=lf

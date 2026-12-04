@@ -16,11 +16,8 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>..\..\brand\passvault.ico</ApplicationIcon>
     <AssemblyName>Threeward</AssemblyName>
-    <Product>PassVault</Product>
-    <Company>PassVault</Company>
-    <Version>1.0.2</Version>
-    <FileVersion>1.0.2.0</FileVersion>
-    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <Product>Threeward</Product>
+    <Company>Threeward</Company>
     <Description>A password manager that needs your USB stick, your PC and your PIN.</Description>
   </PropertyGroup>
 
