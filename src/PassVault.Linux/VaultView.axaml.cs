@@ -361,5 +361,6 @@ public partial class VaultView : UserControl
     {
         Message.Text = text;
         Message.Classes.Set("Bad", bad && text.Length > 0);
+        Message.IsVisible = text.Length > 0;   // empty, screen readers announced it as "TextBlock"
     }
 }

@@ -320,6 +320,15 @@ public class LinuxPlaceTests
         Assert.Equal(isStick, UsbDetect.IsStick(root.Replace("{user}", Environment.UserName), DriveType.Fixed));
     }
 
+    /// <summary>The desktop VM's set-up disc, mounted under /media like a stick, was offered as one to set up.</summary>
+    [Fact]
+    public void A_disc_is_never_a_stick()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        Assert.False(UsbDetect.IsStick($"/media/{Environment.UserName}/cidata", DriveType.CDRom));
+        Assert.True(UsbDetect.IsStick($"/media/{Environment.UserName}/cidata", DriveType.Removable));
+    }
+
     [Fact]
     public void With_no_chip_the_secret_is_kept_in_a_file_only_you_can_read_and_says_so()
     {

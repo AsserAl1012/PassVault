@@ -38,6 +38,15 @@ public sealed class Settings
     public string Theme { get; private set; } = "system";
     public int FontSize { get; private set; } = 13;
 
+    /// <summary>Linux window app: "auto" is Wayland, unless a screen reader is on - it can read only X11 windows.</summary>
+    public string Backend { get; private set; } = "auto";
+
+    /// <summary>Linux: other programs of yours cannot read PassVault's memory, and it leaves no crash dump.</summary>
+    public bool HideMemory { get; private set; } = true;
+
+    /// <summary>Linux: PassVault cannot open a network connection - it never needs one.</summary>
+    public bool BlockNetwork { get; private set; } = true;
+
     /// <summary>Everything that was wrong in the file or the overrides, and what was done about it.</summary>
     public List<string> Problems { get; } = [];
 
@@ -81,6 +90,9 @@ public sealed class Settings
         UseChip = Choice(values, "chip.use", "auto", ["auto", "off"]) == "auto";
         Theme = Choice(values, "look.theme", Theme, ["system", "dark", "light"]);
         FontSize = Number(values, "look.font_size", FontSize, 9, 32);
+        Backend = Choice(values, "look.backend", Backend, ["auto", "wayland", "x11"]);
+        HideMemory = YesNo(values, "linux.hide_memory", HideMemory);
+        BlockNetwork = YesNo(values, "linux.block_network", BlockNetwork);
 
         foreach (var (key, (_, where)) in values)
             Problems.Add($"{where}: PassVault has no setting called \"{key}\" - a typo? It was ignored.");
@@ -114,7 +126,8 @@ public sealed class Settings
     private string Choice(Dictionary<string, (string Raw, string Where)> values, string key, string fallback, string[] allowed)
     {
         if (!values.Remove(key, out var v)) return fallback;
-        if (Text(v.Raw) is { } s && allowed.Contains(s)) return s;
+        // Quoted as TOML has it, or bare: on a command line nobody types --set look.theme='"dark"'.
+        if ((Text(v.Raw) ?? v.Raw.Trim()) is var s && allowed.Contains(s)) return s;
         Problems.Add($"{v.Where}: {key} should be one of {string.Join(", ", allowed.Select(a => $"\"{a}\""))}. Using \"{fallback}\".");
         return fallback;
     }
@@ -249,5 +262,16 @@ public sealed class Settings
         [look]
         theme = "system"              # "system", "dark" or "light"
         font_size = 13                # 9 to 32
+        backend = "auto"              # the Linux window app: "auto" is Wayland, which keeps other programs from
+                                      # seeing its window and your keys - unless a screen reader is on, which can
+                                      # only read X11 windows. "wayland" or "x11" to choose yourself.
+
+        [linux]
+        hide_memory = true            # your other programs cannot read PassVault's memory or attach to it,
+                                      # and it never leaves a crash dump (which would hold your passwords).
+                                      # Not covered: the TPM and clipboard tools it starts, while they run.
+        block_network = true          # PassVault cannot open network connections itself - it never needs to.
+                                      # Programs it talks to over local sockets (D-Bus, your desktop) still
+                                      # can: this stops mistakes, not code that sets out to steal.
         """;
 }

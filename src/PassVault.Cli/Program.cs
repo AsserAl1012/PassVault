@@ -8,6 +8,8 @@ using PassVault.Core.Vault;
 // The console tool: everything the app does, without a window - for scripts, for testing, and
 // for people who would rather type.
 
+LinuxProtection.StartHidden();   // on Linux, before anything else: see there
+
 // "--set key=value" can go anywhere, any number of times; what is left is the command.
 var overrides = new List<string>();
 var rest = new List<string>();
@@ -24,6 +26,7 @@ try
     MachineStore.MoveFromOldPlace();
     Current.Settings = Settings.Load(overrides: overrides);
     foreach (var problem in Current.Settings.Problems) Console.Error.WriteLine($"settings: {problem}");
+    foreach (var problem in LinuxProtection.Apply(Current.Settings)) Console.Error.WriteLine($"protection: {problem}");
     UsbDetect.ExtraPlaces.AddRange(Current.Settings.ExtraStickPlaces);
     if (!OperatingSystem.IsWindows()) LinuxChip.Allowed = Current.Settings.UseChip;
 
@@ -117,6 +120,9 @@ static int Config(string what)
         chip.use                      = "{(s.UseChip ? "auto" : "off")}"
         look.theme                    = "{s.Theme}"
         look.font_size                = {s.FontSize}
+        look.backend                  = "{s.Backend}"
+        linux.hide_memory             = {Bool(s.HideMemory)}
+        linux.block_network           = {Bool(s.BlockNetwork)}
         """);
     if (s.Problems.Count > 0) Console.WriteLine($"\n{s.Problems.Count} problem(s) - listed above.");
     return s.Problems.Count == 0 ? 0 : 1;
@@ -201,6 +207,9 @@ static int Enrol(string root)
 
 static int Status(string root)
 {
+    if (LinuxProtection.Describe() is { Length: > 0 } protection)
+        Console.WriteLine($"THIS PROGRAM\n  {string.Join("\n  ", protection)}\n");
+
     if (VaultStorage.IsSetUp(root))
     {
         var keyfile = VaultStorage.ReadKeyfile(root);

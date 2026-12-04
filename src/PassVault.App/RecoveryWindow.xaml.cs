@@ -266,9 +266,7 @@ public partial class RecoveryWindow : Window
     {
         Step("Done - your new stick is ready", "The old stick is a dead key from this moment.");
 
-        WordsList.ItemsSource = _newPhrase.Split(' ')
-            .Select((word, i) => new { Number = i + 1, Word = word })
-            .ToList();
+        WordsList.ItemsSource = ListedWord.From(_newPhrase);
 
         ChangeList.ItemsSource = toChange;
         Show(DonePanel);

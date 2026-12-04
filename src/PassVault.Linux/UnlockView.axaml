@@ -36,7 +36,7 @@
             <StackPanel x:Name="EnrolPanel" Classes="Panel" HorizontalAlignment="Left">
                 <TextBlock Classes="Heading" Text="Set this PC up" />
                 <TextBlock Classes="Sub" Text="Type your 12 words once. After this, your stick and a PIN are all you need on this PC." />
-                <TextBox x:Name="PhraseBox" Height="86" Width="520" TextWrapping="Wrap" AcceptsReturn="False" FontFamily="monospace" />
+                <TextBox x:Name="PhraseBox" AutomationProperties.Name="Your 12 words" Height="86" Width="520" TextWrapping="Wrap" AcceptsReturn="False" FontFamily="monospace" />
                 <WrapPanel>
                     <Button Classes="accent" Content="Continue" Click="OnEnrolPhrase" />
                     <!-- If setting up fails - a chip that is resting, say - the vault must still open. -->
@@ -48,15 +48,15 @@
                 <TextBlock Classes="Heading" Text="Choose a PIN" />
                 <TextBlock x:Name="PinRule" Classes="Sub" />
                 <TextBlock Classes="Label" Text="PIN" />
-                <TextBox x:Name="NewPinBox" Width="220" HorizontalAlignment="Left" PasswordChar="•" MaxLength="12" />
+                <TextBox x:Name="NewPinBox" AutomationProperties.Name="New PIN" Width="220" HorizontalAlignment="Left" PasswordChar="•" MaxLength="12" />
                 <TextBlock Classes="Label" Text="Type it again" />
-                <TextBox x:Name="NewPinAgainBox" Width="220" HorizontalAlignment="Left" PasswordChar="•" MaxLength="12" KeyDown="OnPinSetupKey" />
+                <TextBox x:Name="NewPinAgainBox" AutomationProperties.Name="New PIN again" Width="220" HorizontalAlignment="Left" PasswordChar="•" MaxLength="12" KeyDown="OnPinSetupKey" />
                 <Button Classes="accent" Content="Finish setting up" Click="OnPinChosen" />
             </StackPanel>
 
             <StackPanel x:Name="PinPanel" Classes="Panel" HorizontalAlignment="Left">
                 <TextBlock Classes="Heading" Text="Enter your PIN" />
-                <TextBox x:Name="PinBox" Width="240" HorizontalAlignment="Left" FontSize="24" PasswordChar="•" MaxLength="12"
+                <TextBox x:Name="PinBox" AutomationProperties.Name="PIN" Width="240" HorizontalAlignment="Left" FontSize="24" PasswordChar="•" MaxLength="12"
                          TextChanged="OnPinTyped" KeyDown="OnPinKey" />
                 <Button x:Name="UseWordsButton" Content="Use my 12 words instead" Click="OnUsePhraseInstead" />
             </StackPanel>
@@ -64,7 +64,7 @@
             <StackPanel x:Name="PhrasePanel" Classes="Panel" HorizontalAlignment="Left">
                 <TextBlock Classes="Heading" Text="Your 12 words" />
                 <TextBlock Classes="Sub" Text="This works even if the PIN has been switched off, and it switches it back on." />
-                <TextBox x:Name="RecoveryBox" Height="86" Width="520" TextWrapping="Wrap" FontFamily="monospace" />
+                <TextBox x:Name="RecoveryBox" AutomationProperties.Name="Your 12 words" Height="86" Width="520" TextWrapping="Wrap" FontFamily="monospace" />
                 <WrapPanel>
                     <Button Classes="accent" Content="Open my vault" Click="OnPhraseUnlock" />
                     <Button Content="Back" Click="OnBack" />

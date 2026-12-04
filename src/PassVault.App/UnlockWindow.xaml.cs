@@ -199,9 +199,7 @@ public partial class UnlockWindow : Window
             _phraseForSetup = phrase;
             SetStatus("Stick connected", Mood.Good, $"{_stick.Root}  ·  vault created");
 
-            WordsList.ItemsSource = phrase.Split(' ')
-                .Select((word, i) => new { Number = i + 1, Word = word })
-                .ToList();
+            WordsList.ItemsSource = ListedWord.From(phrase);
 
             WrittenDown.IsChecked = false;
             WordsNextButton.IsEnabled = false;
