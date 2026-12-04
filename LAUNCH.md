@@ -236,9 +236,8 @@ Free things that build trust:
 - **A free bug bounty:** GitHub's private "Report a vulnerability" button, a `security.txt`
   file, and a thank-you "hall of fame" page instead of money. **Written:**
   [SECURITY.md](SECURITY.md) — private reports, the hall of fame, and no legal threats for
-  good-faith research. Still to do: switch on private vulnerability reporting in the
-  repository's settings (it is off, so the button does not show yet), and put a `security.txt`
-  on the website.
+  good-faith research. Private vulnerability reporting is switched on (2026-12-04), so the
+  button shows. Still to do: put a `security.txt` on the website.
 - **Reproducible builds**, so anyone can check the download matches the source. .NET supports
   this.
 - **A free security review:** NLnet's Restack fund gives grants that include audits, and
@@ -315,9 +314,8 @@ known until the attorney's search below.
   on 4 December 2026. One of them also gives the email address the Company account needs.
 - **Before filing a UK trade mark**, have a trade mark attorney search classes 9 (software)
   and 42 (software services). Then file with the UKIPO.
-- **Still called PassVault:** the GitHub repository. Renaming it is one setting, and GitHub
-  sends the old address on to the new one. Do it before the Linux download goes out: its
-  README.txt already points to `github.com/AsserAl1012/Threeward`.
+- **The GitHub repository** is renamed: `github.com/AsserAl1012/Threeward` (2026-12-04). GitHub
+  sends the old PassVault address on to it.
 
 ---
 
@@ -339,9 +337,8 @@ known until the attorney's search below.
 4. ~~**Rename the app**~~ — done in 1.1.0, with the Linux apps.
 5. ~~**Privacy page and security policy**~~ — written: [PRIVACY.md](PRIVACY.md) and
    [SECURITY.md](SECURITY.md).
-6. **Register the domains** (threeward.com, .app, .co.uk), then the trade mark search. Rename
-   the GitHub repository to Threeward (the Linux README.txt already links there). Switch on
-   private vulnerability reporting, so SECURITY.md's button works.
+6. **Register the domains** (threeward.com, .app, .co.uk), then the trade mark search. (The
+   GitHub repository is renamed and private vulnerability reporting is on - both done.)
 7. **Your two decisions left** — the Company account (email Microsoft first) and your address
    on the website.
 8. **Test the Store package.** It is built: `packaging\windows\make-msix.ps1` writes

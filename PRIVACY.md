@@ -106,7 +106,6 @@ is what the app does.
 ## Questions
 
 Open an issue on Threeward's repository:
-[github.com/AsserAl1012/PassVault](https://github.com/AsserAl1012/PassVault) (it will move to
-the name Threeward; GitHub sends the old address on). For a security problem, please use the
+[github.com/AsserAl1012/Threeward](https://github.com/AsserAl1012/Threeward). For a security problem, please use the
 private route in [SECURITY.md](SECURITY.md) instead. If you bought a licence, you can also reply
 to the email your licence came in.
