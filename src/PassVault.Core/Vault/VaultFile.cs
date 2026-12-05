@@ -25,9 +25,9 @@ public sealed class VaultHeader
 
     public List<KeySlot> Slots { get; set; } = [];
 
+    /// <summary>The one slot of this name. None, or two, is a damaged file.</summary>
     public KeySlot Slot(string name)
-        => Slots.SingleOrDefault(s => s.Name == name)
-           ?? throw new InvalidOperationException($"This vault has no \"{name}\" way in.");
+        => Slots.Where(s => s.Name == name).ToList() is [var only] ? only : throw new InvalidDataException(KeyWrap.DamagedVault);
 
     public bool HasSlot(string name) => Slots.Any(s => s.Name == name);
 }

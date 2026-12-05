@@ -185,8 +185,7 @@ public partial class RecoveryView : UserControl
         {
             // Every failure, as on Windows: until the words have opened the vault nothing is written, and a
             // vault damaged past its header (a broken recovery slot) threw FormatException - the app vanished
-            // on the screen for when things broke. (A write failing between the new vault and the new keyfile
-            // is a known gap, on Windows too: the words for that new vault are never shown.)
+            // on the screen for when things broke.
             _busy = false;
             Show(PinPanel, NewPinBox);
             Say(ex.Message);
