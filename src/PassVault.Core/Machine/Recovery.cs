@@ -114,9 +114,13 @@ public static class Recovery
                     .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
+                // The keyfile first, the vault last. Stopped in between - the stick pulled - the vault is
+                // still the old one, and the 12 words already written down still open it; a PC set up
+                // before sees the keyfile changed and asks to be set up again. The other way round left
+                // a new vault behind, under new words that never reached the screen.
                 Directory.CreateDirectory(VaultStorage.FolderOn(newStickRoot));
-                VaultStorage.WriteVault(newStickRoot, fresh);
                 VaultStorage.WriteFileSafely(VaultStorage.KeyfilePathOn(newStickRoot), Keyfile.Create().ToBytes());
+                VaultStorage.WriteVault(newStickRoot, fresh);
 
                 return (fresh, newPhrase, toChange);
             }

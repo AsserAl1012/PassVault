@@ -33,6 +33,15 @@ public static class Enrolment
     public static bool IsPin(string pin)
         => pin.Length is >= MinPinLength and <= MaxPinLength && pin.All(char.IsAsciiDigit);
 
+    /// <summary>
+    /// The stick's keys are not the ones this PC was set up with: re-keyed since, or a re-key cut short
+    /// after the new keyfile was written. Cut short, no new words were ever shown and the old ones are
+    /// still right - so "the newest ones you wrote down", not "the new ones", fits both.
+    /// </summary>
+    public const string Rekeyed =
+        "This stick was re-keyed after this PC was set up, so the PIN here no longer fits. "
+        + "Type your 12 words to set this PC up again - the newest ones you wrote down.";
+
     private const string ChipResting =
         "This PC's chip is not taking PINs just now - most likely it is resting after too many wrong "
         + "ones, Windows Hello's included. It forgives one every two hours on a normal Windows PC. "
@@ -119,10 +128,11 @@ public static class Enrolment
                 "The vault on this stick is older than the one this machine last saw. Someone may have put an old copy back, "
                 + "which would quietly undo password changes. Refusing to open it.");
 
-        if (header.Epoch != machine.EpochAtEnrolment)
-            throw new UnlockException(
-                "This stick was re-keyed after this machine was set up, so the PIN here no longer fits. "
-                + "Set this machine up again with your 12 words.");
+        // A new keyfile beside the old vault is a re-key cut short - the stick pulled after the
+        // keyfile was written, before the vault was. No PIN set up here fits that keyfile, so the
+        // right PIN came back "Wrong PIN", each try counted, until the PIN switched itself off.
+        if (header.Epoch != machine.EpochAtEnrolment || keyfile.ShortId != machine.StickShortId)
+            throw new UnlockException(Rekeyed);
 
         // Count the try BEFORE checking it. Otherwise pulling the plug on a wrong guess
         // would rewind the counter and the "tries left" message would be a lie.
@@ -164,6 +174,13 @@ public static class Enrolment
         catch (CryptographicException)
         {
             throw WrongPin(machine);
+        }
+        catch (InvalidDataException)
+        {
+            // This PC's slot is damaged - it failed before the PIN was ever tried against it, so
+            // nothing was learned. Kept, it switched the PIN off after ten tries with the right one.
+            GiveTryBack(folder, machine);
+            throw;
         }
 
         machine.FailedAttempts = 0;

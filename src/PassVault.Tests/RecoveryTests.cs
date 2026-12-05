@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using PassVault.Core.Crypto;
 using PassVault.Core.Machine;
 using PassVault.Core.Model;
 using PassVault.Core.Usb;
@@ -186,6 +187,70 @@ public class RecoveryTests : IDisposable
 
         Assert.NotNull(VaultFile.UnlockWithPhrase(VaultStorage.ReadVault(_oldStick), newPhrase));
         Assert.Equal(2, VaultFile.ReadHeader(fresh).Epoch);
+    }
+
+    /// <summary>
+    /// The stick pulled after the new keyfile, before the new vault. The right PIN used to come back
+    /// "Wrong PIN", each try counted, until the PIN switched itself off - and only the old words,
+    /// the ones written down, can open that vault.
+    /// </summary>
+    [Fact]
+    public void A_re_key_cut_short_after_the_keyfile_asks_for_set_up_with_the_old_words()
+    {
+        var vault = Recovery.FindVault(_pc, _oldStick).Vault;
+        Directory.CreateDirectory(VaultStorage.VaultPathOn(_oldStick) + VaultStorage.TempSuffix);   // the new vault cannot land
+
+        var failed = Record.Exception(() => Recovery.ReplaceStick(vault, _phrase, _oldStick));
+        Assert.True(failed is IOException or UnauthorizedAccessException, failed?.ToString());
+
+        for (int i = 0; i < Enrolment.MaxAttempts; i++)
+        {
+            var error = Assert.Throws<UnlockException>(() => Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret));
+            Assert.Equal(Enrolment.Rekeyed, error.Message);
+        }
+        var machine = MachineStore.Read(_pc);
+        Assert.Equal((0, false), (machine.FailedAttempts, machine.PinDisabled));
+        Assert.Equal(Situation.Rekeyed, Unlocker.Look(_pc, [new UsbStick(_oldStick, "old", 0)]).Situation);
+
+        // The old words open it, and set this PC up again.
+        Assert.NotNull(Enrolment.UnlockWithPhrase(_pc, _oldStick, _phrase));
+        Enrolment.Enrol(_pc, _oldStick, _phrase, Pin, _deviceSecret, DeviceProtection.Tpm);
+        Assert.NotNull(Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret).MasterKey);
+    }
+
+    [Fact]
+    public void A_re_key_that_cannot_write_the_keyfile_changes_nothing()
+    {
+        var vault = Recovery.FindVault(_pc, _oldStick).Vault;
+        Directory.CreateDirectory(VaultStorage.KeyfilePathOn(_oldStick) + VaultStorage.TempSuffix);   // the new keyfile cannot land
+
+        var failed = Record.Exception(() => Recovery.ReplaceStick(vault, _phrase, _oldStick));
+        Assert.True(failed is IOException or UnauthorizedAccessException, failed?.ToString());
+
+        Assert.NotNull(VaultFile.UnlockWithPhrase(VaultStorage.ReadVault(_oldStick), _phrase));
+        Assert.NotNull(Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret).MasterKey);
+    }
+
+    /// <summary>
+    /// The recovery screens show the message as it comes. A damaged slot used to show .NET's own
+    /// words - "The input is not a valid Base-64 string..." - and the words must change nothing.
+    /// </summary>
+    [Theory, MemberData(nameof(MachineTests.SlotDamage), MemberType = typeof(MachineTests))]
+    public void A_damaged_key_slot_in_the_vault_says_the_file_is_damaged(string how)
+    {
+        var vault = VaultStorage.ReadVault(_oldStick);
+        var damaged = MachineTests.Damage(vault, VaultFile.ReadHeader(vault).Slots.Single(), how);
+        VaultStorage.WriteVault(_oldStick, damaged);
+        var machine = MachineStore.Read(_pc);
+        machine.FailedAttempts = 3;
+        MachineStore.Write(_pc, machine);
+
+        var error = Assert.Throws<InvalidDataException>(() => Recovery.ReplaceStick(damaged, _phrase, _newStick));
+        Assert.Equal(KeyWrap.DamagedVault, error.Message);
+        Assert.False(VaultStorage.IsSetUp(_newStick));
+
+        Assert.Equal(KeyWrap.DamagedVault, Assert.Throws<InvalidDataException>(() => Enrolment.UnlockWithPhrase(_pc, _oldStick, _phrase)).Message);
+        Assert.Equal(3, MachineStore.Read(_pc).FailedAttempts);
     }
 
     [Fact]

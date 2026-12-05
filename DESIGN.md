@@ -296,7 +296,9 @@ These sound protective and aren't. Each was considered and dropped on purpose:
 
 Enter your 12 words on a machine you still have. The app mints a brand-new master key, a
 new USB secret and a new 12-word phrase, writes them to a fresh stick, and bumps the epoch.
-The old stick is a dead key from that moment. The app then shows you every entry that was
+The new keyfile goes on first and the new vault last: a stick pulled out in between still holds
+the old vault, which the 12 words already written down still open. The old stick is a dead key
+from the moment the new vault lands. The app then shows you every entry that was
 on the stolen stick with a tick-box, so you can work through changing those passwords —
 because the honest truth is a thief who held your stick may have copied the ciphertext,
 and if he ever gets your PIN and your PC, those old passwords are exposed.
@@ -427,21 +429,25 @@ Set-ups made on Linux start out in today's format, so there is nothing to upgrad
 Both Linux programs — and the terminal app on Windows — decide the way into a vault with the
 same code, `Unlocker` in `src/PassVault.Core/Machine/Unlocker.cs`. Each front end once had its
 own copy of these rules, and each copy missed something: the re-keyed stick, the second stick,
-which failures mean "set this PC up again". (The Windows window app still has its own.)
+which failures mean "set this PC up again". (The Windows window app still has its own, apart
+from the re-key check.)
 
 - **What to offer.** `Look` checks what is plugged in and how this PC is set up, and answers one
   of: no stick, a new stick, set this PC up, the set-up is damaged, the stick was re-keyed since,
   the PIN is switched off, or ask for the PIN. A second stick with a vault on it is named, so the
   screen can say which one is in use.
-- **The re-key check reads the vault file's header and nothing else.** Reading it the full way
-  also finishes a save left half-done — and asked every two seconds, it finished another app's
-  save in the middle of it, which that app then reported as failed.
+- **The re-key check reads the vault file's header and the keyfile, and nothing else.** Reading
+  the vault the full way also finishes a save left half-done — and asked every two seconds, it
+  finished another app's save in the middle of it, which that app then reported as failed. A
+  keyfile that is not the one this PC was set up with counts as re-keyed too: a re-key stopped
+  between its two writes leaves that, and the PIN unlock refuses it before a try is counted.
 - **The PIN.** `WithPin` counts the try before asking the chip (pulling the plug cannot rewind
   the count), then sorts out what came back. A wrong PIN says how many tries are left. "Not now"
   and "the chip cannot be reached" give the try back. Only what the chip's own step throws means
   the secret is gone for good, and only that says "set this PC up again" — a missing tool or a
   vault from a newer version once said it too, and setting up again then failed the same way,
-  round and round.
+  round and round. A key slot that cannot even be read says its file is damaged — never wrong
+  words or a wrong PIN — and a damaged PIN slot gives the try back.
 - **The honest notice.** `Weakness` says what the user should know about how well this PC
   guards the PIN: no chip, or a chip without a lockout password.
 - **The screen lock.** GNOME and KDE tell logind when they lock the screen. Threeward asks about
