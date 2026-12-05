@@ -86,9 +86,9 @@ Linux part) and in its settings. Reports that find a new way round them are stil
 - **A PC with no TPM, or `chip.use = "off"` on Linux.** The secret is then kept by Windows' own
   protection, or on Linux in a file only you can read. Weaker, and Threeward says so.
 - **On Linux:**
-  - the TPM and clipboard tools Threeward starts. While they run, the PIN passes through them
-    and your other programs could read it; while a PC is being set up, the PIN is briefly in a
-    file only you can read.
+  - the clipboard tools Threeward starts. While they run, a copied password passes through them
+    and your other programs could read it. (The PIN does not: Threeward speaks to the chip
+    itself. In 1.1.0 it went through tpm2-tools, and this covered the PIN too.)
   - programs Threeward talks to over local connections (D-Bus, systemd, your desktop). The
     network block stops Threeward itself, not them. It stops mistakes, not code set on
     stealing.

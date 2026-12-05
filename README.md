@@ -35,8 +35,8 @@ Both are self-contained: .NET is inside, so there is nothing else to install fir
 Store version is planned. [MANUAL.md](MANUAL.md) has the steps for both, and what Linux needs.
 
 On Linux there are two programs: **threeward-gui**, the window app, and **threeward**, the
-terminal app - commands, or full screen when you run it with nothing after it. Both need
-**tpm2-tools**, you in the **tss** group (`sudo usermod -aG tss $USER`, then log out and in), and
+terminal app - commands, or full screen when you run it with nothing after it. Both need you in
+the **tss** group to reach the TPM chip (`sudo usermod -aG tss $USER`, then log out and in), and
 **wl-clipboard** (Wayland) or **xclip** (X11) for copying. `install.sh` tells you what is missing.
 Without a TPM chip it still works, keeping the secret in a file only you can read - weaker, and
 it says so.
@@ -60,7 +60,7 @@ src/PassVault.Core/          all the logic, no screens - shared by Windows and L
   Vault/VaultFile.cs         reading and writing vault.pv
   Vault/OpenVault.cs         an open vault: every change saved the safe way
   Machine/DeviceSecret.cs    this PC's 32-byte secret, sealed in the TPM
-  Machine/LinuxChip.cs       the TPM on Linux, through tpm2-tools
+  Machine/LinuxChip.cs       the TPM on Linux, spoken to directly
   Machine/LinuxProtection.cs Linux's extra protections: hidden memory, no network
   Machine/DesktopClipboard.cs  the clipboard on Linux, through wl-clipboard or xclip
   Machine/MachineFile.cs     machine.pvm - what this one PC knows
@@ -172,5 +172,5 @@ On Linux:
 - lock when the stick is pulled out, and when the desktop locks the screen
 - hide its memory from your other programs, leave no crash dumps, and block its own network access -
   the manual says plainly what these do not cover
-- use the TPM through tpm2-tools; without a TPM, keep the secret in a file only you can read,
-  and say plainly that this is weaker
+- speak to the TPM itself, with no other program in between; without a TPM, keep the secret in a
+  file only you can read, and say plainly that this is weaker

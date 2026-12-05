@@ -22,7 +22,7 @@ public class LinuxProtectionTests
             var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var a in new[] { cli, "status", home }.Concat(settings.SelectMany(s => new[] { "--set", s }))) start.ArgumentList.Add(a);
             start.Environment["HOME"] = home;
-            foreach (var v in new[] { "XDG_DATA_HOME", "XDG_CONFIG_HOME", "TPM2TOOLS_TCTI", "DOTNET_EnableDiagnostics", "PASSVAULT_CONFIG", "DISPLAY", "WAYLAND_DISPLAY" })
+            foreach (var v in new[] { "XDG_DATA_HOME", "XDG_CONFIG_HOME", "DOTNET_EnableDiagnostics", "PASSVAULT_CONFIG", "DISPLAY", "WAYLAND_DISPLAY" })
                 start.Environment.Remove(v);
             using var p = Process.Start(start)!;
             var said = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
@@ -54,16 +54,13 @@ public class LinuxProtectionTests
     }
 
     [Theory]
-    [InlineData("swtpm:host=127.0.0.1,port=2321", null, false, true)]   // a TPM simulator over TCP
-    [InlineData("mssim:port=2321", null, true, true)]
-    [InlineData("device:/dev/tpmrm0", null, false, false)]
-    [InlineData("tabrmd:bus_type=session", null, false, false)]          // D-Bus: a local socket
-    [InlineData(null, "localhost:10.0", false, true)]                     // X forwarded over SSH
-    [InlineData(null, "localhost:10.0", true, false)]                     // ...but the window is on Wayland
-    [InlineData(null, ":0", false, false)]
-    [InlineData(null, "unix:0", false, false)]
-    public void The_network_is_left_open_only_when_the_chip_or_the_screen_is_reached_over_it(string? tcti, string? display, bool wayland, bool needed)
-        => Assert.Equal(needed, LinuxProtection.NetworkNeeded(tcti, display, wayland) is not null);
+    [InlineData("localhost:10.0", false, true)]   // X forwarded over SSH
+    [InlineData("localhost:10.0", true, false)]   // ...but the window is on Wayland
+    [InlineData(":0", false, false)]
+    [InlineData("unix:0", false, false)]
+    [InlineData(null, false, false)]
+    public void The_network_is_left_open_only_when_the_screen_is_reached_over_it(string? display, bool wayland, bool needed)
+        => Assert.Equal(needed, LinuxProtection.NetworkNeeded(display, wayland) is not null);
 
     [Fact]
     public void Both_are_on_unless_switched_off()

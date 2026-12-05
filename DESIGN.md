@@ -73,7 +73,7 @@ hours' work. The limit that remains: someone with admin rights on that PC can re
 count, and then only the PIN's length stands in their way — which is why it can be up to 12
 digits.
 
-**On Linux the chip does the same job** (since 1.1.0), through tpm2-tools — see
+**On Linux the chip does the same job** (since 1.1.0), and Threeward speaks to it directly — see
 [Linux](#linux) below. One difference: Windows gives the chip a lockout password, and Linux
 distributions do not. So on a PC that only ever ran Linux, anyone who can reach the chip (root,
 or someone who boots another system on that PC) can wipe its count of wrong PINs. Threeward
@@ -316,8 +316,8 @@ protections.
 | `threeward` | `src/PassVault.Cli` | The terminal app. Commands (`init`, `enrol`, `status`, `list`, `add`, `find`, `forget`, `generate`, `config`, `config init`, `--set key=value`), and full screen (Terminal.Gui) when run with nothing after it. Also runs on Windows. |
 | `threeward-gui` | `src/PassVault.Linux` | The window app. Avalonia, on Wayland first. |
 
-Both need tpm2-tools to use the chip, the user in the `tss` group to reach it, and wl-clipboard
-(Wayland) or xclip (X11) for the clipboard.
+Both need the user in the `tss` group to reach the chip, and wl-clipboard (Wayland) or xclip
+(X11) for the clipboard.
 
 ### Where things live
 
@@ -326,7 +326,6 @@ Both need tpm2-tools to use the chip, the user in the `tss` group to reach it, a
 | `~/.local/share/threeward/` (`$XDG_DATA_HOME`) | This PC's set-up (`machine.pvm`) and the spare copy of the vault. Yours alone (`0700`). |
 | `~/.config/threeward/config.toml` (`$XDG_CONFIG_HOME`) | The settings, if you made the file. `PASSVAULT_CONFIG` points elsewhere. |
 | `PassVault/` on the stick | Exactly as on Windows. |
-| `$XDG_RUNTIME_DIR/threeward-<random>/` | The chip tools' working files, for a moment. Memory only, deleted at once. |
 
 **Finding sticks.** Windows says which drives are removable. Linux does not, reliably — but
 desktops mount USB sticks under `/media/USER` (Ubuntu, Debian) or `/run/media/USER` (Fedora,
@@ -335,75 +334,84 @@ are skipped: a CD, a DVD or an installer's ISO is mounted there too, and was onc
 empty stick to set up. Anything else — a stick mounted somewhere unusual, a test folder — goes
 in `sticks.extra_places` (or `PASSVAULT_STICKS`, folders separated by `:`).
 
-### The chip: `LinuxChip`, through tpm2-tools
+### The chip: `LinuxChip`, spoken to directly
 
 Same job as on Windows: the secret is sealed so the chip only gives it back for the right PIN,
-and the chip counts wrong PINs itself. Threeward reaches it through **tpm2-tools**, the standard
-command-line tools every distribution packages.
+and the chip counts wrong PINs itself. Threeward **speaks to the chip itself**: it opens
+`/dev/tpmrm0` and writes TPM 2.0 commands to it — six kinds, built by a few dozen lines in
+`LinuxChip`. No other program is started, so the PIN and the secret pass through nothing but
+Threeward and the chip.
+
+Up to 1.1.0 this went through tpm2-tools, the standard command-line tools. While one of them
+ran, your other programs could read the PIN passing through it — `hide_memory` covered Threeward,
+not the programs it started — and while a PC was being set up, the PIN sat for a moment in a
+private file. Both are gone.
 
 **Setting up (sealing):**
 
-1. **Make the parent key.** `tpm2_createprimary` under the owner hierarchy, an elliptic-curve
-   (ECC) key with these attributes:
+1. **Make the parent key.** `TPM2_CreatePrimary` under the owner hierarchy: an elliptic-curve
+   key (ECC, curve NIST P-256), SHA-256, with these attributes:
    `restricted|decrypt|fixedtpm|fixedparent|sensitivedataorigin|userwithauth|noda`.
    - It is **made again from the chip's own seed every time**. The same template always gives
      the same key, so nothing has to be kept for it — no key file on disk, no key stored in the
      chip. Clearing the chip changes the seed, and everything sealed under the old one is gone,
      which is the point.
+   - The template is **byte for byte the one tpm2-tools sent** for 1.1.0, so set-ups made then
+     still open. A test seals with the tools and opens with Threeward to prove it.
    - **ECC, not RSA**, because an RSA parent takes seconds to make on a real chip.
    - **`noda`** ("no dictionary attack") puts the parent outside the chip's lockout. The parent
      has no password, so lockout guards nothing on it. Without `noda`, a chip resting after too
      many wrong PINs refused to make the parent at all — and that read as "the chip was cleared,
      set this PC up again". The secret under it, which needs the PIN, stays inside the lockout.
-2. **Seal the secret.** `tpm2_create` under that parent, with the 32-byte secret fed in on a
-   pipe and **the PIN as the sealed object's own password** (its "auth value"). This object is
-   not `noda`, so every wrong PIN given to it is counted by the chip.
-3. **Keep the two halves.** The tools hand back a public part and a private part. The private
+2. **Seal the secret.** `TPM2_Create` under that parent, with the 32-byte secret as the object's
+   data and **the PIN as the sealed object's own password** (its "auth value"). Its attributes
+   are `fixedtpm|fixedparent|userwithauth`, as tpm2-tools made it. It is not `noda`, so every
+   wrong PIN given to it is counted by the chip.
+3. **Keep the two halves.** The chip hands back a public part and a private part. The private
    part is encrypted by the parent, so only this chip can load it. Both go into `machine.pvm` as
-   kind 3: `pubLength(2) || public part || private part`.
+   kind 3: `pubLength(2) || public part || private part` — the same bytes tpm2-tools wrote to its
+   two files, so the format did not change.
 4. **Prove it.** The secret is opened again with the PIN before it is trusted. As on Windows, a
    PC with a chip never falls back to something weaker: a failure is an error to show.
 
-**Every unlock (opening):** make the parent again, `tpm2_load` the two halves under it, then
-`tpm2_unseal` with the PIN.
+**Every unlock (opening):** make the parent again, `TPM2_Load` the two halves under it, then
+`TPM2_Unseal` with the PIN. Then `TPM2_FlushContext` for both. `/dev/tpmrm0` would drop them anyway
+when Threeward lets go of it; a chip with no resource manager in front — the tests' software
+TPM — would not.
 
-**What the chip's answers mean.** The tools print the TPM's own response code; Threeward reads
-the last `(0x…)` they print and decides from that:
+**The PIN goes in a password session** (`TPM_RS_PW`): inside the command itself, from Threeward's
+memory straight to the chip. tpm2-tools sent it the same way.
+
+**What the chip's answers mean.** Every answer carries the TPM's own response code. Three
+warnings — yielded (`0x908`), testing (`0x90A`) and retry (`0x922`) — mean "I did nothing, send it
+again", so Threeward does, up to five times in all, as the library under tpm2-tools did. (swtpm
+answers "retry" to the first unseal after it starts; before Threeward sent it again, that read as
+"not now".) Any other code decides:
 
 | Where it stops | What it means | What the user gets |
 |---|---|---|
 | Making the parent | The chip will not answer just now. Never "cleared": the parent is made from the seed even on a cleared chip. | "Not now" — the PIN try is given back |
-| `tpm2_load`, a TPM warning (`0x9xx` — lockout `0x921`, busy, retry) | The chip is fine and will answer later | "Not now" — try given back |
-| `tpm2_load`, any other refusal | Only the chip that sealed it can load it. This one was cleared, or it is another PC. | "Set this PC up again with your 12 words" |
-| `tpm2_unseal`, `TPM_RC_AUTH_FAIL` (`0x8E`) or `TPM_RC_BAD_AUTH` (`0xA2`) | A wrong PIN, counted by the chip | "Wrong PIN", with the tries left |
-| `tpm2_unseal`, anything else | Resting after too many wrong PINs, or busy. The object loaded, so it is the right chip — never "set up again". | "Not now" — try given back |
-| tpm2-tools not installed | Nothing reached the chip | How to install it — no try spent |
-| "Permission denied" on the chip | You are not in the `tss` group | `sudo usermod -aG tss $USER`, then log out and in — no try spent |
+| `TPM2_Load`, a TPM warning (`0x9xx` — lockout `0x921`, busy) | The chip is fine and will answer later | "Not now" — try given back |
+| `TPM2_Load`, any other refusal | Only the chip that sealed it can load it. This one was cleared, or it is another PC. | "Set this PC up again with your 12 words" |
+| `TPM2_Unseal`, `TPM_RC_AUTH_FAIL` (`0x8E`) or `TPM_RC_BAD_AUTH` (`0xA2`) | A wrong PIN, counted by the chip | "Wrong PIN", with the tries left |
+| `TPM2_Unseal`, anything else | Resting after too many wrong PINs, or busy. The object loaded, so it is the right chip — never "set up again". | "Not now" — try given back |
+| `/dev/tpmrm0` will not open: permission denied | You are not in the `tss` group | `sudo usermod -aG tss $USER`, then log out and in — no try spent |
+| `/dev/tpmrm0` will not open for another reason, or stops answering | Nothing reached the chip, or it did not answer | What Linux said — no try spent |
 
 The two wrong-PIN codes are "format-one" codes (bit 7 set), where the low byte holds the error
 whichever session or handle it was reported against — so only the low byte is compared.
 
-**Nothing left on disk.** The tools work with files: the parent's context, the two halves and,
-while setting up, the PIN. They go in a fresh folder only you can open, inside
-`$XDG_RUNTIME_DIR` — memory only, readable by you alone. Without it (under `sudo` or `su`),
-`/dev/shm`, also memory. Never `/tmp`, which on most distributions is on the disk. With neither,
-Threeward refuses rather than put the PIN on the disk. The folder is deleted as soon as the
-tools are done, whether they worked or not, and a test checks nothing is left.
+**Nothing on disk.** There are no working files: each command is built in Threeward's memory,
+written to the chip in one piece, and the answer read back the same way.
 
-**The PIN never goes on a command line**, where other users can read it. At each unlock it goes
-in through a pipe (`-p file:-`). While setting up, the pipe already carries the secret, so the
-PIN sits for a moment in a file in that private folder (`-p file:pin`).
+**Why `/dev/tpmrm0`.** It is the kernel's resource manager for the chip: several programs can
+share it, and it tidies up after each one. Threeward opens it and nothing else. tpm2-tools, left
+to themselves, tried one place after another — after this PC's chip, a software TPM on
+`127.0.0.1:2321`, where any other account on the PC could listen — so 1.1.0 had to pin them to
+the device with `TPM2TOOLS_TCTI`. That setting means nothing to Threeward now.
 
-**Why `/dev/tpmrm0` is pinned.** Left to themselves, the tools try one place after another —
-and after this PC's chip comes a software TPM on `127.0.0.1:2321`. Any other account on the PC
-can listen there, and would then be handed the secret and the PIN while Threeward said "sealed in
-this PC's chip". So Threeward always sets `TPM2TOOLS_TCTI=device:/dev/tpmrm0` for the tools.
-`/dev/tpmrm0` is the kernel's resource manager for the chip: several programs can share it, and
-it tidies up after every command. Only someone who sets `TPM2TOOLS_TCTI` themselves sends the
-tools anywhere else — the tests do, to reach a software TPM.
-
-**The lockout password.** Threeward asks the chip (`tpm2_getcap properties-variable`) whether it
-has one. With none — usual on a PC that only ever ran Linux — it says so after set-up and in
+**The lockout password.** Threeward asks the chip (`TPM2_GetCapability`, property
+`TPM_PT_PERMANENT`, its `lockoutAuthSet` bit) whether it has one. With none — usual on a PC that only ever ran Linux — it says so after set-up and in
 `threeward status`: someone who boots another system on this PC could wipe the count of wrong
 PINs, and a PIN of 6 or more digits protects far better. Said, never hidden.
 
@@ -504,25 +512,23 @@ stays shut either way.
 
 **`block_network`** — Threeward cannot open network connections itself. It never needs to.
 A seccomp filter (a list of rules the kernel checks on every system call) goes on every thread,
-now and later, and the tools Threeward starts inherit it:
+now and later, and the clipboard tools Threeward starts inherit it:
 
-- `socket()` is refused for anything but local sockets (`AF_UNIX`: the desktop, D-Bus, the chip's
-  resource manager) and kernel ones (`AF_NETLINK`);
+- `socket()` is refused for anything but local sockets (`AF_UNIX`: the desktop, D-Bus) and kernel
+  ones (`AF_NETLINK`);
 - `io_uring`, which can open sockets past the filter, answers "not there";
 - calls made the 32-bit or x32 way, which would get round the rules, are refused.
 
-It works on x86-64 and ARM64. It is left off, with the reason, when the chip or the screen is
-really reached over the network: a TPM simulator over TCP (`TPM2TOOLS_TCTI=swtpm:…` or
-`mssim:…`), or an X display forwarded over SSH (`DISPLAY=localhost:10.0`).
+It works on x86-64 and ARM64. It is left off, with the reason, when the screen is really reached
+over the network: an X display forwarded over SSH (`DISPLAY=localhost:10.0`).
 
 **What they do not cover — said in the settings file, in `status` and here:**
 
-- **The TPM and clipboard tools Threeward starts.** They are ordinary programs. While one runs,
-  your other programs can read what passes through it — the PIN on its way to the chip, the
-  password on its way to the clipboard. While a PC is being set up, the PIN also sits for a
-  moment in a file only you can read (in memory, see above). Speaking to the chip directly
-  (TPM2 commands from Threeward itself, with no tool in between) would close the chip half of
-  this. It is not done yet.
+- **The clipboard tools Threeward starts** (wl-clipboard or xclip). They are ordinary programs.
+  While one runs, your other programs can read what passes through it — the password on its way
+  to the clipboard. The PIN is not among them: Threeward speaks to the chip itself (see
+  [The chip](#the-chip-linuxchip-spoken-to-directly)). Up to 1.1.0 it went through tpm2-tools,
+  and this gap covered the PIN too.
 - **A program running as root**, or one that **already controls your desktop session** — it can
   read your keys, your screen and your clipboard whatever Threeward does.
 - **`block_network` stops mistakes, not theft.** Programs Threeward talks to over local sockets
@@ -595,7 +601,8 @@ through UI Automation; the 12-word lists read "Word 1 of 12: half".
 
 Ubuntu 24.04, Debian 13, Fedora 45, Arch, openSUSE Tumbleweed, and a real GNOME desktop with a
 TPM. The Linux chip tests run against swtpm, a software TPM, which can be given wrong PINs,
-locked out and cleared as often as a test likes. No test ever gives a real chip a wrong PIN.
+locked out and cleared as often as a test likes — sent the very commands Threeward writes to
+`/dev/tpmrm0`, over a socket. No test ever gives a real chip a wrong PIN.
 How to run them is in [DEVELOPING.md](DEVELOPING.md#the-tests-on-linux).
 
 ---
@@ -609,7 +616,7 @@ How to run them is in [DEVELOPING.md](DEVELOPING.md#the-tests-on-linux).
    the count — Threeward tells you, and a longer PIN is the answer.
 2. **Malware on your machine while the vault is unlocked** reads everything. Every password
    manager on earth shares this. On Linux, `hide_memory` keeps your *other* programs out of
-   Threeward's memory — but not out of the TPM and clipboard tools it starts, and not a program
+   Threeward's memory — but not out of the clipboard tools it starts, and not a program
    running as root or one that already controls your desktop.
 3. Anyone holding the stick can copy the encrypted vault and attack the 12-word phrase
    forever. 128 bits means "forever" is the right word — but re-keying after a theft is

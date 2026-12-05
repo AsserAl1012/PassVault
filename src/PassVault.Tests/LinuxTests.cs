@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -12,53 +10,42 @@ namespace PassVault.Tests;
 /// <summary>
 /// swtpm, a software TPM, for the Linux chip tests. Unlike the real chip it can be given wrong
 /// PINs, locked out and cleared as often as a test likes. Only on Linux, and only where swtpm and
-/// tpm2-abrmd are installed - elsewhere these tests have nothing to run against and pass without
+/// tpm2-tools are installed - elsewhere these tests have nothing to run against and pass without
 /// checking.
 ///
-/// It sits behind tpm2-abrmd, a resource manager, because a real PC's /dev/tpmrm0 has one: it
-/// tidies up after every command. Talked to directly, swtpm ran out of room after three.
+/// LinuxChip speaks to it over a socket with the very commands it writes to /dev/tpmrm0 on a real PC.
+/// A device would take root to make (a CUSE or vTPM-proxy one), so the socket is the one difference.
+/// Nothing tidies up after LinuxChip here, as the kernel's resource manager does on a real PC: swtpm
+/// holds three objects, so a command LinuxChip forgot to clear up after fails the tests that follow.
+/// The tests' own checks - the counter, the lockout, clearing the chip - go through tpm2-tools.
 /// </summary>
+[UnsupportedOSPlatform("windows")]
 public sealed class SoftwareTpm : IDisposable
 {
-    private readonly List<Process> _running = [];
-    private readonly string? _busBefore = Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS");
+    private readonly Process? _swtpm;
     private readonly string _state = Path.Combine(Path.GetTempPath(), "pv-swtpm-" + Guid.NewGuid().ToString("N")[..8]);
 
-    public bool Running => _running.Count == 3 && _running.All(p => !p.HasExited);
+    public static bool Installed => OperatingSystem.IsLinux() && File.Exists("/usr/bin/swtpm") && File.Exists("/usr/bin/tpm2_getcap");
 
-    /// <summary>What the programs that stopped said, for the test that checks this ran.</summary>
-    public string WhyNot => string.Join(" | ", _running.Where(p => p.HasExited)
-        .Select(p => $"{p.StartInfo.FileName} exited {p.ExitCode}: {p.StandardError.ReadToEnd().Trim()}"));
+    public bool Running => _swtpm is { HasExited: false };
+
+    /// <summary>What swtpm said when it stopped, for the test that checks this ran.</summary>
+    public string WhyNot => _swtpm is { HasExited: true } ? $"swtpm exited {_swtpm.ExitCode}: {_swtpm.StandardError.ReadToEnd().Trim()}" : "";
 
     public SoftwareTpm()
     {
-        if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/swtpm") || !File.Exists("/usr/sbin/tpm2-abrmd")) return;
+        if (!Installed) return;
 
         Directory.CreateDirectory(_state);
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
+        var socket = Path.Combine(_state, "tpm");
+        _swtpm = Process.Start(new ProcessStartInfo("swtpm",
+            $"socket --tpm2 --server type=unixio,path={socket} --ctrl type=unixio,path={socket}.ctrl " +
+            $"--tpmstate dir={_state} --flags not-need-init,startup-clear") { RedirectStandardOutput = true, RedirectStandardError = true })!;
 
-        Start("swtpm", $"socket --tpm2 --server type=tcp,port={port} --ctrl type=tcp,port={port + 1} " +
-                       $"--tpmstate dir={_state} --flags not-need-init,startup-clear");
-
-        // The resource manager finds its clients over a D-Bus session bus of its own.
-        var bus = Start("dbus-daemon", "--session --nofork --print-address=1");
-        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", bus.StandardOutput.ReadLine());
-        Start("/usr/sbin/tpm2-abrmd", $"--session --flush-all --tcti=swtpm:host=127.0.0.1,port={port}");
-
-        // LinuxChip's tools - and so the app - send their commands wherever this says.
-        Environment.SetEnvironmentVariable("TPM2TOOLS_TCTI", "tabrmd:bus_type=session");
+        Environment.SetEnvironmentVariable("TPM2TOOLS_TCTI", $"swtpm:path={socket}");
         for (int i = 0; i < 50 && Tool("tpm2_getrandom", "4").Exit != 0; i++) Thread.Sleep(100);
+        LinuxChip.Device = socket;
         WindowsLockout();
-    }
-
-    private Process Start(string program, string args)
-    {
-        var process = Process.Start(new ProcessStartInfo(program, args) { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        _running.Add(process);
-        return process;
     }
 
     /// <summary>The lockout a Windows PC sets: 32 wrong PINs, then one forgiven every two hours.</summary>
@@ -86,19 +73,16 @@ public sealed class SoftwareTpm : IDisposable
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("TPM2TOOLS_TCTI", null);
-        Environment.SetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS", _busBefore);
-        foreach (var process in Enumerable.Reverse(_running))
-        {
-            if (!process.HasExited) process.Kill();
-            process.Dispose();
-        }
+        LinuxChip.Device = "/dev/tpmrm0";
+        if (_swtpm is { HasExited: false }) _swtpm.Kill();
+        _swtpm?.Dispose();
         if (Directory.Exists(_state)) Directory.Delete(_state, recursive: true);
     }
 }
 
 /// <summary>
-/// The chip on Linux, for real, through the same tools a user's PC runs - only the chip is a
-/// software one. In the "chip" collection so nothing else runs while the tools point at it.
+/// The chip on Linux, for real, with the same commands a user's PC sends - only the chip is a
+/// software one. In the "chip" collection so nothing else runs while LinuxChip points at it.
 /// </summary>
 [Collection("chip")]
 [UnsupportedOSPlatform("windows")]
@@ -113,8 +97,8 @@ public class LinuxChipTests(SoftwareTpm tpm) : IClassFixture<SoftwareTpm>
     [Fact]
     public void Where_the_software_TPM_is_installed_it_runs()
     {
-        if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/swtpm") || !File.Exists("/usr/sbin/tpm2-abrmd")) return;
-        Assert.True(tpm.Running, "swtpm and tpm2-abrmd are installed, but the software TPM did not start: " + tpm.WhyNot);
+        if (!SoftwareTpm.Installed) return;
+        Assert.True(tpm.Running, "swtpm and tpm2-tools are installed, but the software TPM did not start: " + tpm.WhyNot);
     }
 
     [Fact]
@@ -184,16 +168,16 @@ public class LinuxChipTests(SoftwareTpm tpm) : IClassFixture<SoftwareTpm>
     }
 
     /// <summary>
-    /// The parent key is made before the PIN is checked. A failure there is only ever "not now" -
-    /// it used to escape as a raw error and keep the PIN try it had been counted.
+    /// The parent key is made before the PIN is checked. A refusal there is only ever "not now" -
+    /// it used to escape as a raw error and keep the PIN try it had been counted. An owner password,
+    /// which Threeward does not know, makes the chip refuse it.
     /// </summary>
     [Fact]
-    public void A_chip_that_cannot_make_the_parent_key_says_not_now()
+    public void A_chip_that_will_not_make_the_parent_key_says_not_now()
     {
         if (!tpm.Running) return;
         var made = DeviceSecret.Create(Pin);
-        var real = Environment.GetEnvironmentVariable("TPM2TOOLS_TCTI");
-        Environment.SetEnvironmentVariable("TPM2TOOLS_TCTI", "swtpm:host=127.0.0.1,port=1");   // nothing answers there
+        tpm.Tool("tpm2_changeauth", "-c", "owner", "an-owner-password");
 
         try
         {
@@ -201,7 +185,58 @@ public class LinuxChipTests(SoftwareTpm tpm) : IClassFixture<SoftwareTpm>
         }
         finally
         {
-            Environment.SetEnvironmentVariable("TPM2TOOLS_TCTI", real);
+            tpm.Tool("tpm2_changeauth", "-c", "owner", "-p", "an-owner-password");   // none again, for the other tests
+        }
+    }
+
+    /// <summary>A chip that cannot be opened at all: nothing reached it, so no try is spent and it is never "set up again".</summary>
+    [Fact]
+    public void A_chip_that_cannot_be_reached_says_so()
+    {
+        if (!tpm.Running) return;
+        var made = DeviceSecret.Create(Pin);
+        var real = LinuxChip.Device;
+        LinuxChip.Device = "/dev/threeward-no-such-chip";
+
+        try
+        {
+            Assert.Throws<ChipUnavailableException>(() => DeviceSecret.Open(made.Sealed, Pin));
+        }
+        finally
+        {
+            LinuxChip.Device = real;
+        }
+    }
+
+    /// <summary>
+    /// Threeward 1.1.0 sealed through tpm2-tools, and those set-ups must keep opening. The parent is
+    /// made again on every unlock, so the template LinuxChip sends must be the very one the tools sent.
+    /// </summary>
+    [Fact]
+    public void A_secret_sealed_by_tpm2_tools_still_opens()
+    {
+        if (!tpm.Running) return;
+        var dir = Directory.CreateTempSubdirectory("pv-tools-").FullName;
+        try
+        {
+            var secret = RandomNumberGenerator.GetBytes(DeviceSecret.Size);
+            File.WriteAllBytes(Path.Combine(dir, "secret"), secret);
+            File.WriteAllText(Path.Combine(dir, "pin"), Pin);
+
+            // What 1.1.0 ran.
+            tpm.Tool("tpm2_createprimary", "-C", "o", "-G", "ecc", "-g", "sha256", "-c", $"{dir}/parent.ctx",
+                     "-a", "restricted|decrypt|fixedtpm|fixedparent|sensitivedataorigin|userwithauth|noda");
+            tpm.Tool("tpm2_create", "-C", $"{dir}/parent.ctx", "-g", "sha256", "-u", $"{dir}/seal.pub", "-r", $"{dir}/seal.priv",
+                     "-i", $"{dir}/secret", "-p", $"file:{dir}/pin");
+            tpm.Tool("tpm2_flushcontext", "-t");   // the tools leave their objects in the chip; nothing tidies up here
+
+            var pub = File.ReadAllBytes($"{dir}/seal.pub");
+            byte[] payload = [(byte)pub.Length, (byte)(pub.Length >> 8), .. pub, .. File.ReadAllBytes($"{dir}/seal.priv")];
+            Assert.Equal(secret, LinuxChip.Open(LinuxChip.Kind, payload, Pin).Secret);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
         }
     }
 
@@ -226,23 +261,6 @@ public class LinuxChipTests(SoftwareTpm tpm) : IClassFixture<SoftwareTpm>
         {
             tpm.Tool("tpm2_changeauth", "-c", "lockout", "-p", "a-lockout-password");   // none again, for the other tests
         }
-    }
-
-    /// <summary>The tools' working files hold the PIN for a moment. They must all be gone afterwards.</summary>
-    [Fact]
-    public void Nothing_is_left_in_the_working_folder()
-    {
-        if (!tpm.Running) return;
-        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { } r && Directory.Exists(r) ? r : Path.GetTempPath();
-        int Leftovers() => Directory.GetDirectories(runtime, "threeward-*").Length;
-        int before = Leftovers();
-
-        var made = DeviceSecret.Create(Pin);
-        DeviceSecret.Open(made.Sealed, Pin);
-        Assert.Throws<PinRefusedException>(() => DeviceSecret.Open(made.Sealed, "000000"));
-        tpm.Forgive();
-
-        Assert.Equal(before, Leftovers());
     }
 }
 

@@ -22,14 +22,11 @@ echo "Threeward is installed. Open it from your menu, or type: threeward"
 # What it needs from your system, said once, with the command for each family.
 . /etc/os-release 2>/dev/null || true
 case "$ID $ID_LIKE" in
-    *fedora*|*rhel*) get="sudo dnf install" tools=tpm2-tools ;;
-    *arch*)          get="sudo pacman -S" tools=tpm2-tools ;;
-    *suse*)          get="sudo zypper install" tools=tpm2.0-tools ;;
-    *)               get="sudo apt install" tools=tpm2-tools ;;
+    *fedora*|*rhel*) get="sudo dnf install" ;;
+    *arch*)          get="sudo pacman -S" ;;
+    *suse*)          get="sudo zypper install" ;;
+    *)               get="sudo apt install" ;;
 esac
-if ! command -v tpm2_createprimary >/dev/null 2>&1; then
-    echo; echo "For your PC's TPM chip to check your PIN, install its tools:   $get $tools"
-fi
 if [ -e /dev/tpmrm0 ] && [ ! -r /dev/tpmrm0 ]; then
     echo; echo "To reach your PC's TPM chip, add yourself to the tss group, then log out and back in:"
     echo "    sudo usermod -aG tss \$USER"

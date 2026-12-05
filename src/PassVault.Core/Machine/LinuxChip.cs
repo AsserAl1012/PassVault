@@ -1,24 +1,22 @@
 using System.Buffers.Binary;
-using System.ComponentModel;
-using System.Diagnostics;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace PassVault.Core.Machine;
 
 /// <summary>
-/// This PC's TPM chip on Linux, through tpm2-tools - the standard command-line tools every
-/// distribution packages. Same job as on Windows: the secret is sealed so the chip only gives
+/// This PC's TPM chip on Linux. Same job as on Windows: the secret is sealed so the chip only gives
 /// it back for the right PIN, and the chip counts wrong PINs itself.
+///
+/// Threeward speaks to the chip itself: TPM 2.0 commands written straight to /dev/tpmrm0. No other
+/// program is started, so the PIN and the secret never pass through one - with linux.hide_memory on,
+/// none of your other programs can read them on the way. (Up to 1.1.0 this went through tpm2-tools.)
 ///
 /// The sealed object never names a key kept anywhere on disk. Its parent is made again from
 /// the chip's own seed on every use (the same template always gives the same key), so all
 /// there is to keep is what lands in machine.pvm. Clearing the chip changes the seed, and the
 /// secret is gone - which is the point.
-///
-/// The tools send commands wherever TPM2TOOLS_TCTI says - /dev/tpmrm0 by default. Tests point
-/// it at swtpm, a software TPM, which can be given wrong PINs freely.
 /// </summary>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public static class LinuxChip
@@ -29,13 +27,14 @@ public static class LinuxChip
     /// <summary>False when the user turned the chip off in the settings (chip.use = "off").</summary>
     public static bool Allowed { get; set; } = true;
 
-    /// <summary>A chip to use: a TPM device, or a software TPM the tools have been pointed at.</summary>
-    public static bool HasChip => Allowed && (PointedElsewhere || File.Exists(Device));
+    /// <summary>
+    /// The chip: the kernel's resource manager for it, which several programs can share and which
+    /// tidies up after each one. Tests point this at a software TPM's socket instead.
+    /// </summary>
+    public static string Device { get; set; } = "/dev/tpmrm0";
 
-    private const string Device = "/dev/tpmrm0";
-
-    /// <summary>Only tests, or someone who chose to, point the tools anywhere but this PC's chip.</summary>
-    private static bool PointedElsewhere => Environment.GetEnvironmentVariable("TPM2TOOLS_TCTI") is { Length: > 0 };
+    /// <summary>A chip to use.</summary>
+    public static bool HasChip => Allowed && File.Exists(Device);
 
     /// <summary>
     /// True when this chip has no lockout password - usual on a PC that only ever ran Linux. Then
@@ -47,8 +46,10 @@ public static class LinuxChip
     {
         try
         {
-            var said = Encoding.ASCII.GetString(Tool("/", null, "tpm2_getcap", "properties-variable"));
-            return Regex.Match(said, @"lockoutAuthSet:\s*0\b").Success;
+            using var chip = Connect();
+            // TPM_PT_PERMANENT, alone: moreData(1) capability(4) count(4) property(4) value(4).
+            var said = Send(chip, GetCapability, [], null, [.. U32(TpmProperties), .. U32(PtPermanent), .. U32(1)]);
+            return (BinaryPrimitives.ReadUInt32BigEndian(said.AsSpan(13)) & LockoutAuthSet) == 0;
         }
         catch (Exception ex) when (ex is ChipUnavailableException or CryptographicException)
         {
@@ -65,24 +66,24 @@ public static class LinuxChip
         if (!HasChip) return new(secret, DeviceProtection.UserFile, DeviceSecret.Pack(FileKind, secret));
 
         byte[] payload;
-        var dir = PrivateFolder();
-        try
+        using (var chip = Connect())
         {
-            MakeParent(dir);
-            File.WriteAllText(Path.Combine(dir, "pin"), pin);
-            Tool(dir, secret, "tpm2_create", "-C", "parent.ctx", "-g", "sha256",
-                 "-u", "seal.pub", "-r", "seal.priv", "-i", "-", "-p", "file:pin");
+            uint parent = MakeParent(chip);
+            try
+            {
+                // TPM2_Create: the secret as the sealed object's data, the PIN as its own password.
+                byte[] sensitive = [.. Sized(Encoding.ASCII.GetBytes(pin)), .. Sized(secret)];
+                var made = Send(chip, Create, [parent], [], [.. Sized(sensitive), .. Sized(SealTemplate), 0, 0, 0, 0, 0, 0]);
 
-            var pub = File.ReadAllBytes(Path.Combine(dir, "seal.pub"));
-            var priv = File.ReadAllBytes(Path.Combine(dir, "seal.priv"));
-            payload = new byte[2 + pub.Length + priv.Length];
-            BinaryPrimitives.WriteUInt16LittleEndian(payload, (ushort)pub.Length);
-            pub.CopyTo(payload, 2);
-            priv.CopyTo(payload, 2 + pub.Length);
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
+                // parameterSize(4), then the private part and the public part, each with its length in front.
+                int privateEnd = End(made, 4), publicEnd = End(made, privateEnd);
+                var pub = made[privateEnd..publicEnd];
+                payload = [(byte)pub.Length, (byte)(pub.Length >> 8), .. pub, .. made[4..privateEnd]];   // little-endian, as 1.1.0 wrote it
+            }
+            finally
+            {
+                Flush(chip, parent);
+            }
         }
 
         if (!Open(Kind, payload, pin).Secret.AsSpan().SequenceEqual(secret))
@@ -101,26 +102,26 @@ public static class LinuxChip
         if (payload.Length < 2 + pubLength)
             throw new InvalidDataException("This machine's own secret is damaged.");
 
-        var dir = PrivateFolder();
+        using var chip = Connect();
+        uint parent;
         try
         {
-            File.WriteAllBytes(Path.Combine(dir, "seal.pub"), payload[2..(2 + pubLength)]);
-            File.WriteAllBytes(Path.Combine(dir, "seal.priv"), payload[(2 + pubLength)..]);
+            parent = MakeParent(chip);
+        }
+        catch (ChipSaidNo)
+        {
+            // The parent is made from the chip's seed, even on a cleared chip - so failing here is
+            // only ever "not now". Escaping as it was, it kept the PIN try it had been counted.
+            throw new PinRefusedException(lockedOut: true);
+        }
 
+        try
+        {
+            uint sealedObject;
             try
             {
-                MakeParent(dir);
-            }
-            catch (ChipSaidNo)
-            {
-                // The parent is made from the chip's seed, even on a cleared chip - so failing here is
-                // only ever "not now". Escaping as it was, it kept the PIN try it had been counted.
-                throw new PinRefusedException(lockedOut: true);
-            }
-
-            try
-            {
-                Tool(dir, null, "tpm2_load", "-C", "parent.ctx", "-u", "seal.pub", "-r", "seal.priv", "-c", "seal.ctx");
+                // TPM2_Load takes the private part first.
+                sealedObject = Handle(Send(chip, Load, [parent], [], [.. payload[(2 + pubLength)..], .. payload[2..(2 + pubLength)]]));
             }
             catch (ChipSaidNo no) when (no.NotNow)
             {
@@ -135,9 +136,8 @@ public static class LinuxChip
 
             try
             {
-                // The PIN goes in through a pipe: never on a command line, where other users can read it.
-                return (Tool(dir, Encoding.ASCII.GetBytes(pin), "tpm2_unseal", "-c", "seal.ctx", "-p", "file:-"),
-                        DeviceProtection.Tpm);
+                var said = Send(chip, Unseal, [sealedObject], Encoding.ASCII.GetBytes(pin), []);
+                return (said[6..End(said, 4)], DeviceProtection.Tpm);   // parameterSize(4), then the secret with its length in front
             }
             catch (ChipSaidNo no)
             {
@@ -145,10 +145,14 @@ public static class LinuxChip
                 // the chip - or "not now": resting after too many, or busy. Never "set this PC up again".
                 throw new PinRefusedException(lockedOut: !no.WrongPassword);
             }
+            finally
+            {
+                Flush(chip, sealedObject);
+            }
         }
         finally
         {
-            Directory.Delete(dir, recursive: true);
+            Flush(chip, parent);
         }
     }
 
@@ -160,97 +164,115 @@ public static class LinuxChip
     /// and when the chip rested, it refused to use the parent at all, which read as "the chip was
     /// cleared, set this PC up again". The secret under it, which needs the PIN, stays inside it.
     /// </summary>
-    private static void MakeParent(string dir)
-        => Tool(dir, null, "tpm2_createprimary", "-C", "o", "-G", "ecc", "-g", "sha256", "-c", "parent.ctx",
-                "-a", "restricted|decrypt|fixedtpm|fixedparent|sensitivedataorigin|userwithauth|noda");
+    private static uint MakeParent(Stream chip)
+        => Handle(Send(chip, CreatePrimary, [Owner], [], [0, 4, 0, 0, 0, 0, .. Sized(ParentTemplate), 0, 0, 0, 0, 0, 0]));
 
     /// <summary>
-    /// For the tools' working files. XDG_RUNTIME_DIR is memory only and readable by you alone,
-    /// so the PIN never touches the disk. Without it (under sudo or su) /dev/shm, also memory -
-    /// never /tmp, which on most distributions is on the disk. Deleted as soon as the tools are done.
+    /// Byte for byte what 1.1.0's "tpm2_createprimary -C o -G ecc -g sha256 -a restricted|decrypt|
+    /// fixedtpm|fixedparent|sensitivedataorigin|userwithauth|noda" sent. The same template gives the
+    /// same key, so set-ups made then still open - and a test seals with the tools to prove it.
     /// </summary>
-    private static string PrivateFolder()
+    private static readonly byte[] ParentTemplate = Convert.FromHexString(
+        "0023" + "000B" + "00030472" + "0000"   // ECC, SHA-256, those attributes, no policy
+        + "0006" + "0080" + "0043"              // what it seals with: AES, 128 bits, CFB
+        + "0010" + "0003" + "0010"              // no signing scheme, curve NIST P-256, no KDF
+        + "0000" + "0000");                     // no point yet: the chip makes it
+
+    /// <summary>
+    /// Data kept as it is (keyedhash, no scheme), SHA-256, fixedtpm|fixedparent|userwithauth: the PIN
+    /// is its password, and it is not noda, so the chip counts every wrong one. As tpm2_create made it.
+    /// </summary>
+    private static readonly byte[] SealTemplate = Convert.FromHexString("0008" + "000B" + "00000052" + "0000" + "0010" + "0000");
+
+    /// <summary>Done with an object. /dev/tpmrm0 would also drop it when Threeward lets go; a software TPM would not.</summary>
+    private static void Flush(Stream chip, uint handle) => Send(chip, FlushContext, [], null, U32(handle));
+
+    private static Stream Connect()
     {
-        var runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
-        var root = Directory.Exists(runtime) ? runtime
-                 : Directory.Exists("/dev/shm") ? "/dev/shm"
-                 : throw new ChipUnavailableException("Threeward found no memory-only folder for the chip's working files, "
-                                                      + "and will not put your PIN on the disk. Run it from your desktop session.");
-        var dir = Path.Combine(root, "threeward-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return dir;
-    }
-
-    private static byte[] Tool(string dir, byte[]? input, string tool, params string[] args)
-    {
-        var start = new ProcessStartInfo(tool)
-        {
-            WorkingDirectory = dir,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var a in args) start.ArgumentList.Add(a);
-
-        // Left to themselves, the tools try one place after another - after this PC's chip, a software
-        // TPM on 127.0.0.1:2321. Any other account on the PC can listen there, and would then be
-        // handed the secret and the PIN while PassVault said "sealed in this PC's chip".
-        if (!PointedElsewhere) start.Environment["TPM2TOOLS_TCTI"] = $"device:{Device}";
-
-        Process process;
         try
         {
-            process = Process.Start(start)!;
+            if (Device.StartsWith("/dev/"))
+                return new FileStream(Device, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, bufferSize: 0);
+            var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);   // a software TPM
+            socket.Connect(new UnixDomainSocketEndPoint(Device));
+            return new NetworkStream(socket, ownsSocket: true);
         }
-        catch (Win32Exception)
+        catch (UnauthorizedAccessException)
         {
             throw new ChipUnavailableException(
-                "Threeward needs tpm2-tools to use this PC's TPM chip. Install it - for example: sudo apt install tpm2-tools");
+                "Threeward cannot reach this PC's TPM chip. Add yourself to the tss group (sudo usermod -aG tss $USER), then log out and back in.");
         }
-
-        using (process)
+        catch (Exception ex) when (ex is IOException or SocketException)
         {
-            var output = new MemoryStream();
-            var copying = process.StandardOutput.BaseStream.CopyToAsync(output);
-            var errors = process.StandardError.ReadToEndAsync();
-            if (input is not null) process.StandardInput.BaseStream.Write(input);
-            process.StandardInput.Close();
-            process.WaitForExit();
-            copying.Wait();
-
-            if (process.ExitCode == 0) return output.ToArray();
-
-            var said = errors.Result;
-            if (said.Contains("Permission denied"))
-                throw new ChipUnavailableException(
-                    "Threeward cannot reach this PC's TPM chip. Add yourself to the tss group (sudo usermod -aG tss $USER), then log out and back in.");
-            throw new ChipSaidNo(tool, said);
+            throw new ChipUnavailableException($"Threeward cannot reach this PC's TPM chip: {ex.Message}");
         }
     }
 
     /// <summary>
-    /// The chip, or the tools on its behalf, refused. Carries the TPM's own response code. A kind of
-    /// CryptographicException, so a failed set-up reaches the user as a message, not a crash.
+    /// One TPM 2.0 command, and what follows the 10-byte header of the chip's answer. Given a password -
+    /// empty for the parent, which has none - the command carries it in a password session (TPM_RS_PW).
     /// </summary>
-    private sealed class ChipSaidNo(string tool, string said) : CryptographicException($"{tool}: {said.Trim()}")
+    private static byte[] Send(Stream chip, uint command, uint[] handles, byte[]? password, byte[] parameters)
     {
-        /// <summary>The TPM's response code, the last one the tools printed. -1 when there is none.</summary>
-        private int Code
-        {
-            get
-            {
-                var codes = Regex.Matches(said, @"\(0x([0-9A-Fa-f]+)\)");
-                return codes.Count == 0 ? -1 : Convert.ToInt32(codes[^1].Groups[1].Value, 16);
-            }
-        }
+        byte[] session = password is null ? [] : [.. U32(9 + (uint)password.Length), .. U32(PasswordSession), 0, 0, 0, .. Sized(password)];
+        byte[] body = [.. handles.SelectMany(U32), .. session, .. parameters];
+        byte[] sent = [.. U16(password is null ? NoSessions : Sessions), .. U32(10 + (uint)body.Length), .. U32(command), .. body];
 
+        var answer = new byte[4096];   // the most a TPM ever answers
+        for (int tries = 1; ; tries++)
+        {
+            int got = 0;
+            try
+            {
+                chip.Write(sent);   // in one piece: the device takes a command in a single write
+                while (got < 10 || got < BinaryPrimitives.ReadUInt32BigEndian(answer.AsSpan(2)))
+                {
+                    int read = chip.Read(answer, got, answer.Length - got);
+                    if (read == 0) throw new IOException("it stopped answering.");
+                    got += read;
+                }
+            }
+            catch (IOException ex)
+            {
+                throw new ChipUnavailableException($"Threeward lost touch with this PC's TPM chip: {ex.Message}");
+            }
+
+            uint code = BinaryPrimitives.ReadUInt32BigEndian(answer.AsSpan(6));
+            if (code == 0) return answer[10..got];
+
+            // Yielded, testing, retry: the chip did nothing and asks for the command again. The library
+            // under tpm2-tools sent it again, up to five times in all - so swtpm's "retry" on the first
+            // unseal after it starts never showed, and read as "not now" here until this did the same.
+            if (code is not (Yielded or Testing or Retry) || tries == 5) throw new ChipSaidNo(command, code);
+        }
+    }
+
+    private const ushort NoSessions = 0x8001, Sessions = 0x8002;
+    private const uint CreatePrimary = 0x131, Create = 0x153, Load = 0x157, Unseal = 0x15E, FlushContext = 0x165, GetCapability = 0x17A;
+    private const uint Owner = 0x40000001, PasswordSession = 0x40000009;
+    private const uint TpmProperties = 6, PtPermanent = 0x200, LockoutAuthSet = 1 << 2;
+    private const uint Yielded = 0x908, Testing = 0x90A, Retry = 0x922;
+
+    private static byte[] U16(int value) => [(byte)(value >> 8), (byte)value];
+    private static byte[] U32(uint value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+    private static byte[] Sized(byte[] data) => [.. U16(data.Length), .. data];   // a TPM2B: its length, then itself
+    private static int End(byte[] data, int at) => at + 2 + BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(at));   // where the TPM2B at 'at' ends
+    private static uint Handle(byte[] answer) => BinaryPrimitives.ReadUInt32BigEndian(answer);
+
+    /// <summary>
+    /// The chip refused. Carries the TPM's own response code. A kind of CryptographicException, so a
+    /// failed set-up reaches the user as a message, not a crash.
+    /// </summary>
+    private sealed class ChipSaidNo(uint command, uint code)
+        : CryptographicException($"This PC's TPM chip refused (command 0x{command:X}, response code 0x{code:X}).")
+    {
         /// <summary>
         /// TPM_RC_AUTH_FAIL (counted towards lockout) or TPM_RC_BAD_AUTH. Both are format-one codes,
         /// so the low byte holds the error whichever session it was reported against.
         /// </summary>
-        public bool WrongPassword => Code is >= 0 and <= 0xFFFF && (Code & 0x80) != 0 && (Code & 0xFF) is 0x8E or 0xA2;
+        public bool WrongPassword => (code & 0xFF) is 0x8E or 0xA2;
 
         /// <summary>A TPM warning - lockout (0x921), busy, retry: the chip is fine and will answer later.</summary>
-        public bool NotNow => Code is >= 0 and <= 0xFFFF && (Code & 0x80) == 0 && (Code & 0xF00) == 0x900;
+        public bool NotNow => (code & 0x80) == 0 && (code & 0xF00) == 0x900;
     }
 }

@@ -79,17 +79,8 @@ the packet, works on both).
   do. Threeward looks for sticks where they put them: `/media/you` and `/run/media/you` (with
   your user name for "you"). Discs — a CD, a DVD, an installer's ISO — are skipped. A stick
   opened anywhere else can be added with the setting `sticks.extra_places`.
-- **tpm2-tools**, so your PC's TPM chip can check your PIN:
-
-  | Your system | Command |
-  |---|---|
-  | Ubuntu, Debian | `sudo apt install tpm2-tools` |
-  | Fedora | `sudo dnf install tpm2-tools` |
-  | Arch | `sudo pacman -S tpm2-tools` |
-  | openSUSE | `sudo zypper install tpm2.0-tools` |
-
-- **To be in the `tss` group**, so you are allowed to reach the chip. Type this once, then log
-  out and back in:
+- **To be in the `tss` group**, so you are allowed to reach your PC's TPM chip, which checks your
+  PIN. Type this once, then log out and back in:
 
   ```
   sudo usermod -aG tss $USER
@@ -98,8 +89,11 @@ the packet, works on both).
 - **For copying passwords:** **wl-clipboard** if your desktop uses Wayland (most new ones do),
   or **xclip** if it uses X11. Install it the same way, for example `sudo apt install wl-clipboard`.
 
-`install.sh` checks for tpm2-tools, the `tss` group and the clipboard tool, and tells you what
-is missing, with the command for your system.
+`install.sh` checks for the `tss` group and the clipboard tool, and tells you what is missing,
+with the command for your system.
+
+Nothing else is needed for the chip: Threeward speaks to it itself. (Threeward 1.1.0 needed
+tpm2-tools. Newer versions do not use them, so you can keep them or remove them.)
 
 **No TPM chip?** Threeward still works. This PC's secret is then kept in a file only you can
 read. That is weaker — anyone who can read your files gets it, and only Threeward itself counts
@@ -143,8 +137,8 @@ cd threeward-1.1.0-linux-x64
 | `~/.local/share/applications` | the menu entry, called Threeward |
 | `~/.local/share/icons` | the icon |
 
-Then it tells you anything your system still needs — tpm2-tools, the `tss` group, wl-clipboard
-or xclip — with the command to type. If `~/.local/bin` is not in your PATH yet (the list of
+Then it tells you anything your system still needs — the `tss` group, wl-clipboard or xclip —
+with the command to type. If `~/.local/bin` is not in your PATH yet (the list of
 folders your terminal looks in for programs), it says so: log out and back in, and `threeward`
 works from any terminal.
 
@@ -630,15 +624,14 @@ Threeward looks in `/media/you` and `/run/media/you`, where desktops open USB st
   `sticks.extra_places` in your settings
 - `threeward find` shows exactly what Threeward can see
 
-### "Threeward needs tpm2-tools to use this PC's TPM chip"
-
-Install tpm2-tools — the command for your system is in [What you need](#what-you-need). Nothing
-reached the chip, so no PIN try was used.
-
 ### "Threeward cannot reach this PC's TPM chip"
 
 You are not in the `tss` group yet. Type `sudo usermod -aG tss $USER`, then log out and back in
 (a new terminal is not enough). No PIN try was used.
+
+If the message ends with another reason after a colon, or says Threeward "lost touch" with the
+chip, Linux could not open the chip or the chip did not answer. No PIN try was used either. Try
+again; if it keeps happening, restart the PC.
 
 ### "No TPM chip checks your PIN on this PC"
 
@@ -869,9 +862,7 @@ starts, and folds `device.bin` into `machine.pvm` the first time you type your P
 ```
 
 Only you can open `~/.local/share/threeward`. If you have set `XDG_DATA_HOME` or
-`XDG_CONFIG_HOME`, they are there instead. While the chip is checking your PIN, its tools use a
-folder for a moment in `$XDG_RUNTIME_DIR` — in memory only, never on the disk — deleted as soon
-as they are done.
+`XDG_CONFIG_HOME`, they are there instead.
 
 **Removing Threeward does not delete any of this.** See [Removing it](#removing-it).
 
@@ -898,10 +889,10 @@ on.
 
 **What it does not cover:**
 
-- **The TPM and clipboard tools Threeward starts.** They are ordinary programs. While one runs,
-  your other programs could read what passes through it — your PIN on its way to the chip, a
-  password on its way to the clipboard. While a PC is being set up, the PIN also sits for a
-  moment in a file only you can read (in memory, not on the disk).
+- **The clipboard tools Threeward starts** (wl-clipboard or xclip). They are ordinary programs.
+  While one runs, your other programs could read what passes through it — a password on its way
+  to the clipboard. Your PIN is not among them: Threeward speaks to your PC's chip itself, with
+  no other program in between.
 - **A program running as root.**
 - **Anything that already controls your desktop session** — it can read your keys, your screen
   and your clipboard, whatever Threeward does.
@@ -910,14 +901,14 @@ on.
 
 Threeward never needs the network. So it puts a **seccomp filter** on itself — a list of rules
 the Linux kernel checks every time a program asks it for something — and from then on it cannot
-open a network connection. The TPM and clipboard tools it starts get the same rule.
+open a network connection. The clipboard tools it starts get the same rule.
 
 **What it does not cover:** programs Threeward talks to on your own PC, through local
 connections that never leave it (D-Bus, systemd, your desktop), could still reach the network. So this **stops mistakes, not
 code set on stealing**.
 
-It is left off, and Threeward says why, only when your chip or your screen really is reached
-over the network: a TPM simulator over the network, or a screen forwarded over SSH.
+It is left off, and Threeward says why, only when your screen really is reached over the
+network: forwarded over SSH.
 
 ### Checking how it stands
 
@@ -964,8 +955,8 @@ Linux, not read from your settings:
   password manager in the world shares this. That includes the screen-capture protection on
   Windows: it stops accidents, and a program already running on your PC can switch it off. On
   Linux, the [extra protections](#linuxs-extra-protections) keep your other programs out of
-  Threeward's memory — but not out of the tools it starts, and not a program running as root or
-  one that already controls your desktop.
+  Threeward's memory — but not out of the clipboard tools it starts, and not a program running
+  as root or one that already controls your desktop.
 - **On Linux with a screen reader on**, Threeward uses X11, where other programs can see its
   window and your keys — unless you choose `look.backend = "wayland"`.
 - **Losing your 12 words and your stick at the same time.** Nobody can help you then. Not me,

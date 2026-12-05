@@ -46,8 +46,8 @@ public sealed class PinRefusedException(bool lockedOut) : Exception(lockedOut
 }
 
 /// <summary>
-/// This PC has a chip, but PassVault cannot use it - the TPM tools are missing, or the user may not
-/// open it. The message says what to do. Nothing reached the chip, so no PIN try is spent on it,
+/// This PC has a chip, but PassVault cannot use it - the user may not open it, or it stopped
+/// answering. The message says what to do. Nothing reached the chip, so no PIN try is spent on it,
 /// and it is never "the chip was cleared": setting up again would fail the same way.
 /// </summary>
 public sealed class ChipUnavailableException(string message) : Exception(message);
@@ -66,7 +66,7 @@ public sealed class ChipUnavailableException(string message) : Exception(message
 /// PC's chip can load it. Windows would otherwise keep the key as a file in AppData, which the
 /// Microsoft Store version redirects and deletes on uninstall.
 ///
-/// On Linux the chip is reached through tpm2-tools instead - see <see cref="LinuxChip"/>.
+/// On Linux Threeward speaks to the chip itself instead - see <see cref="LinuxChip"/>.
 /// </summary>
 public static class DeviceSecret
 {

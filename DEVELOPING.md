@@ -23,9 +23,9 @@ already uses it. Do not "tidy" any of these to the new name. The full list, and 
 |---|---|---|
 | **.NET 10 SDK** | required, on both systems | `dotnet --list-sdks` should show 10.x. (.NET 9 lost Microsoft's support on 10 November 2026.) On Linux, your distribution's package if it has 10, or Microsoft's `dotnet-install.sh --channel 10.0`. |
 | **Inno Setup 6** | Windows, to build the installer | `winget install JRSoftware.InnoSetup` |
-| **tpm2-tools** | Linux, so the chip can check the PIN | and you in the `tss` group: `sudo usermod -aG tss $USER`, then log out and in |
+| **the `tss` group** | Linux, so the chip can check the PIN | `sudo usermod -aG tss $USER`, then log out and in |
 | **wl-clipboard** or **xclip** | Linux, for the clipboard | wl-clipboard on Wayland, xclip on X11 |
-| **swtpm, tpm2-abrmd, D-Bus** | Linux, for the chip tests | see [The tests on Linux](#the-tests-on-linux) |
+| **swtpm, tpm2-tools** | Linux, for the chip tests | see [The tests on Linux](#the-tests-on-linux) |
 | **A USB stick** | to test properly | any spare one |
 | **A Mac** | only for the iPhone app | see [ios/README.md](ios/README.md) |
 
@@ -92,25 +92,29 @@ it can be given wrong PINs, locked out and cleared as often as a test likes. Eac
 fresh one, set up with the lockout a Windows PC uses (32 wrong PINs, then one forgiven every two
 hours), and it is stopped and deleted afterwards. These tests never touch a real chip.
 
-- swtpm sits behind **tpm2-abrmd**, a resource manager, because a real PC's `/dev/tpmrm0` has
-  one: it tidies up after every command. Talked to directly, swtpm ran out of room after three.
-- tpm2-abrmd finds its clients over D-Bus, so the tests start a **session bus of their own**
-  (`dbus-daemon --session`), then point the chip tools at it with
-  `TPM2TOOLS_TCTI=tabrmd:bus_type=session`. Threeward's own code is not changed for the tests:
-  it sends its tools wherever `TPM2TOOLS_TCTI` says, and only pins them to `/dev/tpmrm0` when
-  it is not set.
-- They are in the "chip" collection, so nothing else runs while the tools point at swtpm.
+- Threeward speaks to it over a **Unix socket**, with the very commands it writes to
+  `/dev/tpmrm0` on a real PC. A device would take root to make (swtpm's CUSE or vTPM-proxy
+  modes; WSL has no vTPM proxy at all), so the socket is the one difference. The tests point
+  `LinuxChip.Device` at it.
+- Nothing tidies up after Threeward there, as the kernel does behind `/dev/tpmrm0`. swtpm holds
+  only three objects, so a command Threeward forgot to clear up after makes the tests that
+  follow fail.
+- The tests' own checks — the count of wrong PINs, the lockout, clearing the chip, an owner or
+  lockout password — go through **tpm2-tools**, over the same socket
+  (`TPM2TOOLS_TCTI=swtpm:path=…`). One test also seals with the tools exactly as 1.1.0 did and
+  opens the result with Threeward, so set-ups made by 1.1.0 keep opening.
+- They are in the "chip" collection, so nothing else runs while Threeward points at swtpm.
 
 What to install for them:
 
 | | |
 |---|---|
-| Ubuntu, Debian | `sudo apt install tpm2-tools swtpm swtpm-tools tpm2-abrmd libtss2-tcti-tabrmd0` |
-| Fedora | `sudo dnf install tpm2-tools swtpm swtpm-tools tpm2-abrmd dbus-daemon` |
-| Arch | `sudo pacman -S tpm2-tools swtpm tpm2-abrmd dbus` |
-| openSUSE | `sudo zypper install tpm2.0-tools swtpm tpm2.0-abrmd libtss2-tcti-tabrmd0 libtss2-tcti-swtpm0 dbus-1 dbus-1-daemon` |
+| Ubuntu, Debian | `sudo apt install swtpm swtpm-tools tpm2-tools libtss2-tcti-swtpm0` |
+| Fedora | `sudo dnf install swtpm swtpm-tools tpm2-tools` |
+| Arch | `sudo pacman -S swtpm tpm2-tools` |
+| openSUSE | `sudo zypper install swtpm tpm2.0-tools libtss2-tcti-swtpm0` |
 
-The tests look for `/usr/bin/swtpm` and `/usr/sbin/tpm2-abrmd`. **Where those are not
+The tests look for `/usr/bin/swtpm` and `/usr/bin/tpm2_getcap`. **Where those are not
 installed, the chip tests have nothing to run against and pass without checking anything** —
 the run is green, and says nothing about the chip. Where they are installed but the software
 TPM does not start, one test (`Where_the_software_TPM_is_installed_it_runs`) fails loudly and
@@ -168,7 +172,7 @@ the version from `src/Directory.Build.props`.
 |---|---|
 | `threeward` | the terminal app |
 | `threeward-gui` | the window app |
-| `install.sh` | installs for you alone, no root: the programs into `~/.local/bin`, the menu entry into `~/.local/share/applications`, the icon into `~/.local/share/icons`. Then it says what the system still needs — tpm2-tools, the `tss` group, wl-clipboard or xclip — with the command for that family of distributions, and whether `~/.local/bin` is in your PATH yet. |
+| `install.sh` | installs for you alone, no root: the programs into `~/.local/bin`, the menu entry into `~/.local/share/applications`, the icon into `~/.local/share/icons`. Then it says what the system still needs — the `tss` group, wl-clipboard or xclip — with the command for that family of distributions, and whether `~/.local/bin` is in your PATH yet. |
 | `uninstall.sh` | removes the programs, the menu entry and the icon. Never the vault (it is on the stick), this PC's set-up (`~/.local/share/threeward`) or the settings (`~/.config/threeward`). |
 | `threeward.desktop` | the menu entry. It starts the window app with `DOTNET_EnableDiagnostics=0` already set, so the app does not have to restart itself to shut .NET's debugging socket (see [DESIGN.md](DESIGN.md#linux-protections-linuxprotection)). |
 | `threeward.png` | the icon — `brand/passvault-256.png`, renamed |
@@ -505,13 +509,8 @@ debugger's way in as well as an attacker's — and then mark themselves undumpab
 `linux.hide_memory` off does not change the first part. Debug the shared logic through the
 tests, or on Windows, where none of this happens.
 
-**`TPM2TOOLS_TCTI` sends the chip tools wherever it says.** Left set in your shell after
-testing with swtpm, Threeward seals with that instead of this PC's chip — and if it names
-`swtpm:` or `mssim:`, `block_network` stays off and says why. Unset it before trying the real
-thing. Only when it is unset does Threeward pin the tools to `/dev/tpmrm0`.
-
-**Joining the `tss` group needs a new login.** Until you log out and back in, the chip still
-says "Permission denied", and Threeward still tells you to join the group you just joined.
+**Joining the `tss` group needs a new login.** Until you log out and back in, Linux still
+refuses to open the chip, and Threeward still tells you to join the group you just joined.
 
 **Under WSL the Linux window app runs on X11.** With systemd, WSL sets `WAYLAND_DISPLAY` but
 hides its socket, and Threeward checks the socket is really there. So WSL does not test the
@@ -524,10 +523,6 @@ Wayland clipboard rule or Wayland's protection of the window — test those on a
 - **Check TPM and USB detection work inside an MSIX package.** This decides whether the free
   Microsoft Store route is possible, and nobody has documented it. Do this before any Store work.
   A Store package is planned — see [LAUNCH.md](LAUNCH.md).
-- **Speak to the chip directly on Linux.** Threeward reaches the TPM through tpm2-tools. While
-  a tool runs, your other programs can read the PIN passing through it, and while a PC is set up
-  the PIN sits for a moment in a private file in memory. Sending TPM2 commands from Threeward
-  itself, with no tool in between, would close that.
 - **The Windows window app does not read `config.toml` yet**, and still has its own copy of the
   unlock rules instead of `Unlocker`.
 - **An independent security audit.** None has been done yet. See [SECURITY.md](SECURITY.md).
