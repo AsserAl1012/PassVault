@@ -98,6 +98,24 @@ public class UnlockerTests : IDisposable
         Assert.Equal(Situation.SetupDamaged, Unlocker.Look(_pc, [Stick(_stick)]).Situation);
     }
 
+    /// <summary>
+    /// No PIN opens a PIN slot that cannot be read, yet the PIN box was shown - only the 12 words got
+    /// past it, and on Windows, which has no "forget", this PC could never be set up again.
+    /// </summary>
+    [Theory, MemberData(nameof(MachineTests.SlotDamage), MemberType = typeof(MachineTests))]
+    public void A_pin_slot_that_cannot_be_read_offers_set_up_and_counts_no_try(string how)
+    {
+        SetUp();
+        var path = MachineStore.PathIn(_pc);
+        File.WriteAllBytes(path, MachineTests.Damage(File.ReadAllBytes(path), MachineStore.Read(_pc).PinSlot, how));
+
+        Assert.Equal(Situation.SetupDamaged, Unlocker.Look(_pc, [Stick(_stick)]).Situation);
+        Assert.Equal(0, MachineStore.Read(_pc).FailedAttempts);
+
+        SetUp();
+        Assert.Equal(Situation.Pin, Unlocker.Look(_pc, [Stick(_stick)]).Situation);
+    }
+
     /// <summary>Only the chip's own step failing means "set this PC up again" - not a stick problem.</summary>
     [Fact]
     public void Only_a_secret_that_will_not_open_counts_as_the_chip_lost()

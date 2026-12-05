@@ -82,29 +82,34 @@ public static class KeyWrap
         "This PC's setup file is damaged, so no PIN can open your vault here. Your 12 words still open it.";
 
     /// <summary>
-    /// A slot of the wrong kind, a salt or blob that is not base64, a salt of the wrong size, settings
-    /// Argon2 cannot use: that is a damaged file, not a wrong key, so it says so in plain words
-    /// (InvalidDataException) instead of .NET's own. Never as CryptographicException, which is what a
+    /// Whether a key could open this slot at all: the right kind, a base64 salt of 16 bytes, a base64
+    /// blob long enough for a nonce and a tag, settings Argon2 can run that give an AES key. Asks for
+    /// no key, so the start screens ask it before showing a PIN box - no PIN opens a slot that fails it,
+    /// and only setting the PC up again with the 12 words writes a new one.
+    /// </summary>
+    public static bool CanTry(KeySlot slot, string expected, KdfSettings kdf)
+        => slot is { Salt: { } salt, Blob: { } blob } && slot.Name == expected
+           && kdf is { Algo: "argon2id", Parallelism: 1, Iterations: >= 1, MemoryKiB: >= 8, OutputBytes: Aead.KeySize }
+           && Convert.TryFromBase64String(salt, new byte[KdfSettings.SaltSize], out var saltSize) && saltSize == KdfSettings.SaltSize
+           && Convert.TryFromBase64String(blob, new byte[blob.Length], out var blobSize) && blobSize >= Aead.NonceSize + Aead.TagSize;
+
+    /// <summary>
+    /// A slot that fails CanTry is a damaged file, not a wrong key, so it says so in plain words
+    /// (InvalidDataException) before any key is made. Never as CryptographicException, which is what a
     /// wrong PIN or wrong words throw - and the PIN unlock counts those as wrong tries.
     /// </summary>
     private static byte[] Unwrap(KeySlot slot, string expected, byte[] secret, byte[] aad, KdfSettings kdf, string damaged)
     {
-        if (slot.Name != expected) throw new InvalidDataException(damaged);
+        if (!CanTry(slot, expected, kdf)) throw new InvalidDataException(damaged);
 
-        byte[]? key = null;
+        var key = Kdf.Derive(secret, Convert.FromBase64String(slot.Salt), kdf);
         try
         {
-            var blob = Convert.FromBase64String(slot.Blob);
-            key = Kdf.Derive(secret, Convert.FromBase64String(slot.Salt), kdf);
-            return Aead.Open(key, blob, aad);
-        }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or NotSupportedException)
-        {
-            throw new InvalidDataException(damaged, ex);
+            return Aead.Open(key, Convert.FromBase64String(slot.Blob), aad);
         }
         finally
         {
-            if (key is not null) CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(key);
         }
     }
 
