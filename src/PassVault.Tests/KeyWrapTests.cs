@@ -114,7 +114,7 @@ public class KeyWrapTests
     {
         var pinSlot = KeyWrap.WrapWithPin(MasterKey, UsbSecret, DeviceSecret, Pin, VaultId, MachineId, Fast);
 
-        Assert.Throws<InvalidOperationException>(
+        Assert.Throws<InvalidDataException>(
             () => KeyWrap.UnwrapWithPhrase(pinSlot, Mnemonic.Generate(), VaultId, Fast));
     }
 }

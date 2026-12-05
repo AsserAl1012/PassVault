@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
+using System.Text.Json;
+using PassVault.Core.Crypto;
 using PassVault.Core.Machine;
 using PassVault.Core.Model;
 using PassVault.Core.Usb;
@@ -455,7 +457,7 @@ public class MachineTests : IDisposable
         Assert.Equal(2, MachineStore.Read(_pc).HighestRevisionSeen);
     }
 
-    private static byte[] Swap(byte[] file, string find, string replaceWith)
+    internal static byte[] Swap(byte[] file, string find, string replaceWith)
     {
         var needle = System.Text.Encoding.UTF8.GetBytes(find);
         var replacement = System.Text.Encoding.UTF8.GetBytes(replaceWith);
@@ -467,6 +469,53 @@ public class MachineTests : IDisposable
         var copy = (byte[])file.Clone();
         replacement.CopyTo(copy, at);
         return copy;
+    }
+
+    /// <summary>
+    /// Each way a key slot can be damaged while the file around it still reads - salt, blob, the slot
+    /// itself, the Argon2 settings. Every edit keeps the length, so a vault's header still fits.
+    /// </summary>
+    public static TheoryData<string> SlotDamage => ["salt not base64", "blob not base64", "salt the wrong size", "no such slot", "unknown kdf"];
+
+    internal static byte[] Damage(byte[] file, KeySlot slot, string how)
+    {
+        // Found as the file spells it - JSON writes a base64 '+' as + - and replaced by a
+        // stand-in padded with spaces to the same length. Base64 skips spaces.
+        byte[] Replace(string value, string with)
+        {
+            var spelt = JsonSerializer.Serialize(value);
+            return Swap(file, spelt, JsonSerializer.Serialize(with.PadRight(spelt.Length - 2)));
+        }
+
+        return how switch
+        {
+            "salt not base64" => Replace(slot.Salt, "*"),
+            "blob not base64" => Replace(slot.Blob, "*"),
+            "salt the wrong size" => Replace(slot.Salt, new string('A', 24)),   // 18 bytes, not 16
+            "no such slot" => Replace(slot.Name, slot.Name[..^1] + "_"),
+            "unknown kdf" => Replace("argon2id", "argon2xx"),
+            _ => throw new ArgumentException(how),
+        };
+    }
+
+    /// <summary>
+    /// The slot breaks before the PIN is ever tried against it, so the try is given back - kept, the
+    /// right PIN switched the PIN off after ten. And it reads as damage, never as a wrong PIN.
+    /// </summary>
+    [Theory, MemberData(nameof(SlotDamage))]
+    public void A_damaged_pin_slot_never_counts_as_a_wrong_try(string how)
+    {
+        Enrol();
+        var machine = MachineStore.Read(_pc);
+        machine.FailedAttempts = Enrolment.MaxAttempts - 1;
+        MachineStore.Write(_pc, machine);
+        File.WriteAllBytes(MachineStore.PathIn(_pc), Damage(File.ReadAllBytes(MachineStore.PathIn(_pc)), machine.PinSlot, how));
+
+        var error = Assert.Throws<InvalidDataException>(() => Enrolment.UnlockWithPin(_pc, _stick, Pin, _deviceSecret));
+
+        Assert.Equal(KeyWrap.DamagedSetUp, error.Message);
+        var after = MachineStore.Read(_pc);
+        Assert.Equal((Enrolment.MaxAttempts - 1, false), (after.FailedAttempts, after.PinDisabled));
     }
 
     // ---- after a re-key ----
@@ -481,7 +530,7 @@ public class MachineTests : IDisposable
         VaultStorage.WriteVault(_stick, fresh);
 
         var error = Assert.Throws<UnlockException>(() => Enrolment.UnlockWithPin(_pc, _stick, Pin, _deviceSecret));
-        Assert.Contains("set this machine up again", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Enrolment.Rekeyed, error.Message);
     }
 
     // ---- the machine file itself ----

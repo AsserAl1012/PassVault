@@ -19,8 +19,13 @@ public static class VaultStorage
     public static string KeyfilePathOn(string root) => Path.Combine(FolderOn(root), KeyfileName);
     public static string VaultPathOn(string root) => Path.Combine(FolderOn(root), VaultName);
 
+    /// <summary>
+    /// Only looks - it is asked every two seconds, so it must never finish another app's write.
+    /// A copy under .bak counts, for the keyfile as for the vault: a stick pulled out between a
+    /// write's two moves has no keyfile.pvk, and was called empty.
+    /// </summary>
     public static bool IsSetUp(string root)
-        => File.Exists(KeyfilePathOn(root)) && VaultExists(root);
+        => HasCopy(KeyfilePathOn(root)) && VaultExists(root);
 
     /// <summary>
     /// Set up a fresh stick: a new vault, a new keyfile, a new 12-word phrase.
@@ -53,17 +58,18 @@ public static class VaultStorage
         return (phrase, keyfile);
     }
 
+    /// <summary>
+    /// Read the same way as the vault, because it is written the same way. Pulled out between the
+    /// two moves, the new keyfile is put in place: Replace stick writes it before the vault, so the
+    /// vault beside it is still the old one, the 12 words written down still open it, and a PC set
+    /// up before sees a keyfile it does not know and asks to be set up again - no PIN try counted.
+    /// </summary>
     public static Keyfile ReadKeyfile(string root)
-    {
-        var path = KeyfilePathOn(root);
-        if (!File.Exists(path))
-            throw new FileNotFoundException("There is no Threeward keyfile on this drive.", path);
+        => Keyfile.FromBytes(ReadNewestCopy(KeyfilePathOn(root), "There is no Threeward keyfile on this drive."));
 
-        return Keyfile.FromBytes(File.ReadAllBytes(path));
-    }
+    public static bool VaultExists(string root) => HasCopy(VaultPathOn(root));
 
-    public static bool VaultExists(string root)
-        => File.Exists(VaultPathOn(root)) || File.Exists(VaultPathOn(root) + BackupSuffix);
+    private static bool HasCopy(string path) => File.Exists(path) || File.Exists(path + BackupSuffix);
 
     /// <summary>
     /// Read the vault. If the stick was pulled out mid-save, the main file can be missing

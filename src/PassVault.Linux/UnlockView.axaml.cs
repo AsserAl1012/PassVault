@@ -92,8 +92,7 @@ public partial class UnlockView : UserControl
                 break;
             case Situation.Rekeyed:
                 Show(EnrolPanel, midFlow: true);
-                Say("This stick was re-keyed on another PC, so the PIN here no longer fits. "
-                    + "Type the new 12 words to set this PC up again.", bad: false);
+                Say(Enrolment.Rekeyed, bad: false);
                 break;
             case Situation.PinOff:
                 Show(PhrasePanel, midFlow: true);

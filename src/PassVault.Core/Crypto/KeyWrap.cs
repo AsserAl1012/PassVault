@@ -46,18 +46,7 @@ public static class KeyWrap
     }
 
     public static byte[] UnwrapWithPhrase(KeySlot slot, string phrase, string vaultId, KdfSettings kdf)
-    {
-        Require(slot, RecoverySlot);
-        var key = Kdf.Derive(Mnemonic.Normalise(phrase), Convert.FromBase64String(slot.Salt), kdf);
-        try
-        {
-            return Aead.Open(key, Convert.FromBase64String(slot.Blob), PhraseAad(vaultId));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(key);
-        }
-    }
+        => Unwrap(slot, RecoverySlot, Encoding.UTF8.GetBytes(Mnemonic.Normalise(phrase)), PhraseAad(vaultId), kdf, DamagedVault);
 
     // ---- USB stick + this machine's chip + PIN ----
 
@@ -81,16 +70,41 @@ public static class KeyWrap
     public static byte[] UnwrapWithPin(
         KeySlot slot, byte[] usbSecret, byte[] deviceSecret, string pin,
         string vaultId, string machineId, KdfSettings kdf)
+        => Unwrap(slot, PinSlot, PinInput(usbSecret, deviceSecret, pin), PinAad(vaultId, machineId), kdf, DamagedSetUp);
+
+    // ---- a slot that cannot even be read ----
+
+    public const string DamagedVault =
+        "This vault file is damaged, so it cannot be opened. Another copy of it - the spare copy on this PC, "
+        + "or a backup file - plus your 12 words will get everything back.";
+
+    public const string DamagedSetUp =
+        "This PC's setup file is damaged, so no PIN can open your vault here. Your 12 words still open it.";
+
+    /// <summary>
+    /// A slot of the wrong kind, a salt or blob that is not base64, a salt of the wrong size, settings
+    /// Argon2 cannot use: that is a damaged file, not a wrong key, so it says so in plain words
+    /// (InvalidDataException) instead of .NET's own. Never as CryptographicException, which is what a
+    /// wrong PIN or wrong words throw - and the PIN unlock counts those as wrong tries.
+    /// </summary>
+    private static byte[] Unwrap(KeySlot slot, string expected, byte[] secret, byte[] aad, KdfSettings kdf, string damaged)
     {
-        Require(slot, PinSlot);
-        var key = Kdf.Derive(PinInput(usbSecret, deviceSecret, pin), Convert.FromBase64String(slot.Salt), kdf);
+        if (slot.Name != expected) throw new InvalidDataException(damaged);
+
+        byte[]? key = null;
         try
         {
-            return Aead.Open(key, Convert.FromBase64String(slot.Blob), PinAad(vaultId, machineId));
+            var blob = Convert.FromBase64String(slot.Blob);
+            key = Kdf.Derive(secret, Convert.FromBase64String(slot.Salt), kdf);
+            return Aead.Open(key, blob, aad);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or NotSupportedException)
+        {
+            throw new InvalidDataException(damaged, ex);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(key);
+            if (key is not null) CryptographicOperations.ZeroMemory(key);
         }
     }
 
@@ -120,10 +134,4 @@ public static class KeyWrap
     private static byte[] PhraseAad(string vaultId) => Encoding.UTF8.GetBytes($"pv1:slot:recovery:{vaultId}");
 
     private static byte[] PinAad(string vaultId, string machineId) => Encoding.UTF8.GetBytes($"pv1:slot:pin:{vaultId}:{machineId}");
-
-    private static void Require(KeySlot slot, string expected)
-    {
-        if (slot.Name != expected)
-            throw new InvalidOperationException($"Expected a \"{expected}\" slot but got \"{slot.Name}\".");
-    }
 }

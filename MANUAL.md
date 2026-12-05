@@ -701,9 +701,22 @@ Threeward refuses to open it.
 If you did this yourself — restored an old backup on purpose — use your 12 words, which skips
 the check.
 
-### "This stick was re-keyed after this machine was set up"
+### "This stick was re-keyed after this PC was set up"
 
-You replaced the stick on a different PC. Set this one up again with your new 12 words.
+The stick's keys are not the ones this PC was set up with. Type your 12 words to set this PC up
+again — the newest ones you wrote down. There are two ways to get here:
+
+- **You replaced the stick on a different PC.** Use the new 12 words you got then.
+- **Replacing the stick stopped part-way** — the stick was pulled out, say. No new words were
+  shown, so your old 12 words are still the right ones. Set this PC up with them, then press
+  **Stick lost, stolen or broken?** again to finish the job.
+
+### "This vault file is damaged, so it cannot be opened"
+
+The part of the file that holds the way in for your 12 words cannot be read — the stick, or the
+disk the file is on, has damaged it. Your passwords are not lost if you have another copy. Press
+**Stick lost, stolen or broken?** and use the spare copy on this PC, or press **Use a backup file
+instead**. No PIN try is used.
 
 ### I reinstalled Windows or Linux / replaced the motherboard / cleared the chip
 

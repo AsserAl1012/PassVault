@@ -8,7 +8,6 @@ using System.Windows.Threading;
 using PassVault.Core.Crypto;
 using PassVault.Core.Machine;
 using PassVault.Core.Usb;
-using PassVault.Core.Vault;
 
 namespace PassVault.App;
 
@@ -137,11 +136,10 @@ public partial class UnlockWindow : Window
             return;   // the two-second poll comes back here
         }
 
-        if (RekeyedSinceSetUp(machine))
+        if (_stick is not null && Unlocker.RekeyedSinceSetUp(_stick.Root, machine))
         {
             Show(EnrolPanel);
-            Say("This stick was re-keyed on another PC, so the PIN here no longer fits. "
-                + "Type the new 12 words to set this PC up again.", error: false);
+            Say(Enrolment.Rekeyed, error: false);
             return;
         }
 
@@ -161,28 +159,6 @@ public partial class UnlockWindow : Window
 
             if (machine.FailedAttempts > 0)
                 Say($"{Enrolment.MaxAttempts - machine.FailedAttempts} tries left.");
-        }
-    }
-
-    /// <summary>
-    /// A re-key on another PC leaves this one's PIN slot fitting keys that no longer exist. The
-    /// PIN can only say "set this machine up again", and the words on their own just open the
-    /// vault - set-up was only ever offered to a PC with no machine file, so the PIN here stayed
-    /// dead for good. A vault the words then fail to authenticate changes nothing.
-    /// </summary>
-    private bool RekeyedSinceSetUp(MachineFile machine)
-    {
-        if (_stick is null) return false;
-
-        try
-        {
-            var header = VaultFile.ReadHeader(VaultStorage.ReadVault(_stick.Root));
-            return header.VaultId == machine.VaultId && header.Epoch > machine.EpochAtEnrolment;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
-                                       or System.Text.Json.JsonException)
-        {
-            return false;   // Unlocking will say what is wrong with it.
         }
     }
 

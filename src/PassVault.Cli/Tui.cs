@@ -140,8 +140,7 @@ internal sealed class Tui
             case Situation.SetUpThisPc: EnrolScreen(); break;
             case Situation.SetupDamaged: EnrolScreen("This PC's setup file is damaged. Type your 12 words to set it up again."); break;
             case Situation.Rekeyed:
-                EnrolScreen("This stick was re-keyed on another PC, so the PIN here no longer fits. "
-                            + "Type the new 12 words to set this PC up again.");
+                EnrolScreen(Enrolment.Rekeyed);
                 break;
             case Situation.PinOff:
                 PhraseScreen();
