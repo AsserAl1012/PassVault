@@ -32,6 +32,9 @@ public partial class UnlockView : UserControl
     /// <summary>The vault is open: the window shows it. The notice is anything the user should know about this PC.</summary>
     public event Action<OpenVault, string?>? Opened;
 
+    /// <summary>"Stick lost, stolen or broken?" - the window shows the walk-through for a new stick.</summary>
+    public event Action? RecoveryAsked;
+
     public UnlockView()
     {
         InitializeComponent();
@@ -226,6 +229,12 @@ public partial class UnlockView : UserControl
         RecoveryBox.Focus();
     }
 
+    private void OnRecovery(object? sender, RoutedEventArgs e)
+    {
+        if (_busy) return;   // a waiting PIN try still opens the vault when it ends
+        RecoveryAsked?.Invoke();
+    }
+
     private void OnBack(object? sender, RoutedEventArgs e)
     {
         RecoveryBox.Text = "";
@@ -335,6 +344,7 @@ public partial class UnlockView : UserControl
     private void Show(Panel panel, bool midFlow = false)
     {
         foreach (var p in AllPanels()) p.IsVisible = p == panel;
+        RecoveryLink.IsVisible = panel != BusyPanel && panel != WordsPanel && panel != PinSetupPanel;
         _midFlow = midFlow;
         Say("");
         // Digits left from before - the 12 words screen and Back, the stick out and in - made the

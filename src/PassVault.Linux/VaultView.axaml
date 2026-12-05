@@ -4,7 +4,11 @@
     <DockPanel>
         <Border DockPanel.Dock="Top" Padding="20,10" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Lock  (Ctrl+L)" Click="OnLock" Margin="0" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Import" Click="OnImport" Margin="0,0,8,0" />
+                    <Button Content="Back up" Click="OnBackup" Margin="0,0,8,0" />
+                    <Button Content="Lock  (Ctrl+L)" Click="OnLock" Margin="0" />
+                </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="State" FontWeight="SemiBold" Text="Vault open" />
                     <TextBlock x:Name="Detail" FontSize="12" Opacity="0.7" />
@@ -28,6 +32,20 @@
             <ScrollViewer Grid.Column="1" Margin="24,0,0,0" HorizontalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock x:Name="Pick" Opacity="0.6" Text="Pick something on the left, or add a credential." Margin="0,8" />
+
+                    <!-- The one look before an import goes in: how many, how many are already here, and their names. -->
+                    <StackPanel x:Name="ImportPanel" IsVisible="False" Width="520" HorizontalAlignment="Left">
+                        <TextBlock x:Name="ImportTitle" Classes="Heading" />
+                        <TextBlock x:Name="ImportSummary" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Classes="Label" Text="Coming in" />
+                        <TextBlock x:Name="ImportNames" TextWrapping="Wrap" Opacity="0.85" />
+                        <CheckBox x:Name="DeleteAfter" Margin="0,12,0,0" />
+                        <TextBlock x:Name="DeleteHint" Classes="Sub" Text="It holds every password in plain text. It is deleted only once the import is safely saved." />
+                        <WrapPanel>
+                            <Button x:Name="ImportButton" Classes="accent" Click="OnImportConfirmed" />
+                            <Button Content="Cancel" Click="OnImportCancelled" />
+                        </WrapPanel>
+                    </StackPanel>
                     <!-- A set width: left to size itself, the panel shrank to its narrowest box. -->
                     <StackPanel x:Name="Details" IsVisible="False" Width="520" HorizontalAlignment="Left">
                         <TextBlock Classes="Label" Text="Website or app" Margin="0,0,0,4" />

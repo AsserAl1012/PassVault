@@ -53,17 +53,18 @@ public sealed class OpenVault
     public List<Entry> Find(string search)
         => Living.Where(e => e.Matches(search)).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>One save for all of them: an import goes in whole, or not at all - half an import would be worse than none.</summary>
     /// <returns>A warning when the stick took the save but this PC's spare copy did not; otherwise null.</returns>
-    public string? Add(Entry entry)
+    public string? Add(params Entry[] entries)
     {
-        All.Add(entry);
+        All.AddRange(entries);
         try
         {
             return Save();
         }
         catch
         {
-            All.Remove(entry);
+            All.RemoveAll(entries.Contains);
             throw;
         }
     }
@@ -94,10 +95,22 @@ public sealed class OpenVault
     });
 
     /// <summary>Forget the key. Nothing can be read or saved after this.</summary>
-    public void Close() => CryptographicOperations.ZeroMemory(_masterKey);
+    public void Close()
+    {
+        _closed = true;
+        CryptographicOperations.ZeroMemory(_masterKey);
+    }
+
+    /// <summary>
+    /// Locked. A save after that could not write anyway - the wiped key fails the vault's seal check -
+    /// but it was refused as "changed or damaged", which alarms for nothing. This says what happened.
+    /// </summary>
+    private bool _closed;
 
     private string? Save()
     {
+        if (_closed) throw new SaveRefusedException("The vault was locked before this could be saved. Nothing was written.");
+
         byte[] onDisk;
         VaultHeader header;
         try

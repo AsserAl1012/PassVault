@@ -74,7 +74,7 @@ src/PassVault.App/           the Windows app, Threeward.exe (the window you actu
   UnlockWindow.xaml          setup, PIN unlock, recovery
   MainWindow.xaml            search, list, add and edit
   RecoveryWindow.xaml        replacing a lost, stolen or broken stick
-src/PassVault.Linux/         threeward-gui, the Linux window app (Avalonia, Wayland first)
+src/PassVault.Linux/         threeward-gui, the Linux window app (Avalonia, Wayland first) - the same screens
 src/PassVault.Cli/           threeward, the terminal app - commands, and full screen (Tui.cs)
 src/PassVault.Tests/         the tests
 ios/                         the iPhone app - see ios/README.md (needs a Mac to build)
@@ -153,14 +153,14 @@ On Windows and Linux:
 - lock on demand, and lock itself after 5 minutes idle
 - make a strong password with one button
 - talk to screen readers (on Linux only from X11 - the manual says what that costs)
+- replace a lost, stolen or broken stick: new keys, new words, old stick dead (the window apps)
+- save a backup file that plus your 12 words gets everything back
+- import from 14 browsers and password managers, keeping 2FA secrets and leaving cards behind
 
 In the Windows app:
 
 - re-key after a theft: new master key, new phrase, entries kept, old phrase dead
-- replace a lost, stolen or broken stick: new keys, new words, old stick dead
-- save a backup file that plus your 12 words gets everything back
 - keep its windows out of screenshots, recordings and screen sharing
-- import from 14 browsers and password managers, keeping 2FA secrets and leaving cards behind
 
 On Linux:
 

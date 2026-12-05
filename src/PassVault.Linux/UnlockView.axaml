@@ -10,8 +10,12 @@
             </StackPanel>
         </Border>
 
-        <TextBlock x:Name="Message" DockPanel.Dock="Bottom" Classes="Message" Margin="32,0,32,24" MaxWidth="560"
-                   HorizontalAlignment="Left" />
+        <StackPanel DockPanel.Dock="Bottom" Margin="32,0,32,24" HorizontalAlignment="Left">
+            <TextBlock x:Name="Message" Classes="Message" MaxWidth="560" HorizontalAlignment="Left" />
+            <!-- Hidden during anything in progress: on Windows it once sat live over the busy screen, and
+                 on the words screen it walked away from a stick whose words had just been shown once. -->
+            <Button x:Name="RecoveryLink" Content="Stick lost, stolen or broken?" Click="OnRecovery" Margin="0,12,0,0" />
+        </StackPanel>
 
         <Panel>
             <StackPanel x:Name="NoStickPanel" Classes="Panel" HorizontalAlignment="Left">
