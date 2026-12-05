@@ -475,7 +475,8 @@ public class MachineTests : IDisposable
     /// Each way a key slot can be damaged while the file around it still reads - salt, blob, the slot
     /// itself, the Argon2 settings. Every edit keeps the length, so a vault's header still fits.
     /// </summary>
-    public static TheoryData<string> SlotDamage => ["salt not base64", "blob not base64", "salt the wrong size", "no such slot", "unknown kdf"];
+    public static TheoryData<string> SlotDamage =>
+        ["salt not base64", "blob not base64", "salt the wrong size", "blob too short", "no such slot", "unknown kdf", "no argon2 passes"];
 
     internal static byte[] Damage(byte[] file, KeySlot slot, string how)
     {
@@ -492,8 +493,13 @@ public class MachineTests : IDisposable
             "salt not base64" => Replace(slot.Salt, "*"),
             "blob not base64" => Replace(slot.Blob, "*"),
             "salt the wrong size" => Replace(slot.Salt, new string('A', 24)),   // 18 bytes, not 16
+            "blob too short" => Replace(slot.Blob, "AAAA"),                     // 3 bytes: not even a nonce
             "no such slot" => Replace(slot.Name, slot.Name[..^1] + "_"),
             "unknown kdf" => Replace("argon2id", "argon2xx"),
+            // The machine file is written indented, the vault header is not.
+            "no argon2 passes" => file.AsSpan().IndexOf("\"iterations\": 3"u8) >= 0
+                ? Swap(file, "\"iterations\": 3", "\"iterations\": 0")
+                : Swap(file, "\"iterations\":3", "\"iterations\":0"),
             _ => throw new ArgumentException(how),
         };
     }

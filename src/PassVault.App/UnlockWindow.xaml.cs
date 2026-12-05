@@ -30,6 +30,8 @@ public partial class UnlockWindow : Window
         "No usable TPM chip was found, so this PC's secret is tied to your Windows account instead. "
         + "That is weaker - someone who can log in as you can get it. Everything still works; it just "
         + "leans more on your PIN.";
+    private const string SetupDamaged = "This PC's setup file is damaged. Type your 12 words to set it up again.";
+
     private bool _midFlow;
     private bool _tryingPin;
 
@@ -127,7 +129,7 @@ public partial class UnlockWindow : Window
             // whole app down on every launch - from the timer, before the 12 words or the
             // recovery wizard could even be reached. Setting the PC up again replaces it.
             Show(EnrolPanel);
-            Say("This PC's setup file is damaged. Type your 12 words to set it up again.", error: false);
+            Say(SetupDamaged, error: false);
             return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -140,6 +142,15 @@ public partial class UnlockWindow : Window
         {
             Show(EnrolPanel);
             Say(Enrolment.Rekeyed, error: false);
+            return;
+        }
+
+        // A PIN slot that cannot even be read: no PIN opens it, and Windows has no "forget", so the
+        // PIN box left only the 12 words - this PC could never be set up again. No try is counted.
+        if (!KeyWrap.CanTry(machine.PinSlot, KeyWrap.PinSlot, machine.Kdf))
+        {
+            Show(EnrolPanel);
+            Say(SetupDamaged, error: false);
             return;
         }
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using PassVault.Core.Crypto;
 using PassVault.Core.Usb;
 using PassVault.Core.Vault;
 
@@ -50,6 +51,9 @@ public static class Unlocker
         }
 
         if (RekeyedSinceSetUp(stick.Root, machine)) return new(Situation.Rekeyed, stick, other);
+        // A PIN slot that cannot even be read: no PIN opens it, so a PIN box was a dead end that
+        // only the 12 words got past, and set-up was never offered. No try is counted for it.
+        if (!KeyWrap.CanTry(machine.PinSlot, KeyWrap.PinSlot, machine.Kdf)) return new(Situation.SetupDamaged, stick, other);
         if (machine.PinDisabled) return new(Situation.PinOff, stick, other);
         return new(Situation.Pin, stick, other, machine.PinLength, machine.FailedAttempts);
     }

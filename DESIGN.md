@@ -430,12 +430,14 @@ Both Linux programs — and the terminal app on Windows — decide the way into 
 same code, `Unlocker` in `src/PassVault.Core/Machine/Unlocker.cs`. Each front end once had its
 own copy of these rules, and each copy missed something: the re-keyed stick, the second stick,
 which failures mean "set this PC up again". (The Windows window app still has its own, apart
-from the re-key check.)
+from the re-key check and the damaged PIN slot check.)
 
 - **What to offer.** `Look` checks what is plugged in and how this PC is set up, and answers one
   of: no stick, a new stick, set this PC up, the set-up is damaged, the stick was re-keyed since,
   the PIN is switched off, or ask for the PIN. A second stick with a vault on it is named, so the
-  screen can say which one is in use.
+  screen can say which one is in use. "Damaged" covers a PIN slot that cannot even be read, too
+  (`KeyWrap.CanTry`, which needs no PIN): no PIN opens it, so the PIN box was a dead end, and on
+  Windows, which has no `forget`, the PC could never be set up again.
 - **The re-key check reads the vault file's header and the keyfile, and nothing else.** Reading
   the vault the full way also finishes a save left half-done — and asked every two seconds, it
   finished another app's save in the middle of it, which that app then reported as failed. A
