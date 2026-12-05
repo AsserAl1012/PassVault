@@ -112,6 +112,25 @@ public class UsbTests : IDisposable
         Assert.Equal(vault, VaultStorage.ReadVault(_stick));
     }
 
+    /// <summary>
+    /// The stick pulled out between the keyfile's two moves: no keyfile.pvk, the new one under .tmp,
+    /// the old one under .bak. Every app called that an empty stick.
+    /// </summary>
+    [Fact]
+    public void A_keyfile_write_cut_between_its_two_moves_is_finished()
+    {
+        VaultStorage.Initialise(_stick);
+        var path = VaultStorage.KeyfilePathOn(_stick);
+        var fresh = Keyfile.Create();
+        File.WriteAllBytes(path + VaultStorage.TempSuffix, fresh.ToBytes());
+        File.Move(path, path + VaultStorage.BackupSuffix);
+
+        Assert.True(VaultStorage.IsSetUp(_stick));
+        Assert.False(File.Exists(path), "looking must not move anything");
+        Assert.True(fresh.IsSameStick(VaultStorage.ReadKeyfile(_stick)));
+        Assert.True(File.Exists(path), "the .tmp should have been put in place");
+    }
+
     [Fact]
     public void An_empty_drive_is_not_set_up()
     {

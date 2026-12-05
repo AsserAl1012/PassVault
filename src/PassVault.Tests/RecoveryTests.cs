@@ -218,6 +218,31 @@ public class RecoveryTests : IDisposable
         Assert.NotNull(Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret).MasterKey);
     }
 
+    /// <summary>
+    /// The same, pulled out between the keyfile's own two moves - the stick used to look empty. The new
+    /// keyfile is put in place and it goes as above, except that the first PIN try is what finds out:
+    /// the two-second look must not finish another app's write. That try is not counted.
+    /// </summary>
+    [Fact]
+    public void A_re_key_cut_between_the_keyfiles_two_moves_asks_for_set_up_too()
+    {
+        var keyfile = VaultStorage.KeyfilePathOn(_oldStick);
+        File.WriteAllBytes(keyfile + VaultStorage.TempSuffix, Keyfile.Create().ToBytes());
+        File.Move(keyfile, keyfile + VaultStorage.BackupSuffix);
+        List<UsbStick> sticks = [new UsbStick(_oldStick, "old", 0)];
+
+        Assert.Equal(Situation.Pin, Unlocker.Look(_pc, sticks).Situation);
+        Assert.False(File.Exists(keyfile));
+
+        var error = Assert.Throws<UnlockException>(() => Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret));
+        Assert.Equal(Enrolment.Rekeyed, error.Message);
+        Assert.Equal(0, MachineStore.Read(_pc).FailedAttempts);
+        Assert.Equal(Situation.Rekeyed, Unlocker.Look(_pc, sticks).Situation);
+
+        Enrolment.Enrol(_pc, _oldStick, _phrase, Pin, _deviceSecret, DeviceProtection.Tpm);
+        Assert.NotNull(Enrolment.UnlockWithPin(_pc, _oldStick, Pin, _deviceSecret).MasterKey);
+    }
+
     [Fact]
     public void A_re_key_that_cannot_write_the_keyfile_changes_nothing()
     {

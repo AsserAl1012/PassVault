@@ -132,9 +132,9 @@ public static class Unlocker
     /// A re-key on another PC leaves this PC's PIN slot fitting keys that no longer exist. Unnoticed,
     /// the PIN said "set this machine up again" on every try and nothing offered set-up. So does a
     /// re-key cut short after its new keyfile was written: the vault is the old one, the keyfile is not.
-    /// Reads the main files and nothing else: ReadVault also finishes a save left half-done, and asked
-    /// every two seconds it finished another app's save in the middle of it, which that app then
-    /// reported as failed although the stick held it. The Windows app asks this too.
+    /// Reads the main files and nothing else: ReadVault and ReadKeyfile also finish a write left
+    /// half-done, and asked every two seconds that finished another app's save in the middle of it,
+    /// which that app then reported as failed although the stick held it. The Windows app asks this too.
     /// </summary>
     public static bool RekeyedSinceSetUp(string stickRoot, MachineFile machine)
     {
@@ -144,7 +144,8 @@ public static class Unlocker
             if (!File.Exists(path)) return false;
             var header = VaultFile.ReadHeader(File.ReadAllBytes(path));
             return header.VaultId == machine.VaultId
-                   && (header.Epoch > machine.EpochAtEnrolment || VaultStorage.ReadKeyfile(stickRoot).ShortId != machine.StickShortId);
+                   && (header.Epoch > machine.EpochAtEnrolment
+                       || Keyfile.FromBytes(File.ReadAllBytes(VaultStorage.KeyfilePathOn(stickRoot))).ShortId != machine.StickShortId);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
                                        or System.Text.Json.JsonException)
