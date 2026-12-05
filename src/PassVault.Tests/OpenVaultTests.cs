@@ -113,4 +113,33 @@ public class OpenVaultTests : IDisposable
 
         Assert.Equal(["apple", "Zebra mail"], vault.Find("EXAMPLE").Select(e => e.Name));
     }
+
+    /// <summary>An import goes in with one save, or none of it does - half an import would be worse than none.</summary>
+    [Fact]
+    public void An_import_goes_in_whole_or_not_at_all()
+    {
+        var vault = Open();
+        vault.Add(new Entry { Name = "a" }, new Entry { Name = "b" }, new Entry { Name = "c" });
+        Assert.Equal(3, Open().Living.Count());
+
+        foreach (var copy in Directory.GetFiles(_pc, MachineStore.FileName + "*")) File.WriteAllText(copy, "{ half written");
+        Assert.Throws<SaveRefusedException>(() => vault.Add(new Entry { Name = "d" }, new Entry { Name = "e" }));
+        Assert.Equal(["a", "b", "c"], vault.Living.Select(e => e.Name).Order());
+    }
+
+    /// <summary>A save after locking writes nothing, and says it was locked - not that the vault is damaged.</summary>
+    [Fact]
+    public void Nothing_is_saved_once_the_vault_is_locked()
+    {
+        var vault = Open();
+        vault.Add(new Entry { Name = "kept" });
+        var before = File.ReadAllBytes(VaultStorage.VaultPathOn(_stick));
+
+        vault.Close();
+
+        var refused = Assert.Throws<SaveRefusedException>(() => vault.Add(new Entry { Name = "after lock" }));
+        Assert.Contains("locked", refused.Message);   // not "changed or damaged": nothing is wrong with the vault
+        Assert.Equal(before, File.ReadAllBytes(VaultStorage.VaultPathOn(_stick)));
+        Assert.Equal(["kept"], Open().Living.Select(e => e.Name));
+    }
 }

@@ -1,8 +1,11 @@
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PassVault.Core.Crypto;
+using PassVault.Core.Import;
 using PassVault.Core.Machine;
 using PassVault.Core.Model;
 using PassVault.Core.Usb;
@@ -30,6 +33,15 @@ public partial class VaultView : UserControl
     /// <summary>What the boxes showed when this credential was opened: only boxes that differ are written.</summary>
     private (string Name, string User, string Mail, string Pass, string Notes) _shown;
     private bool _filling;
+
+    /// <summary>A file picker is up: the clicks and keys that count as use never reach this window then.</summary>
+    private bool _dialogUp;
+
+    /// <summary>Locked or closed: nothing may be saved any more - see OpenVault.Close.</summary>
+    private bool _closed;
+
+    /// <summary>The import waiting for its one look: the file it came from, and what is new in it.</summary>
+    private (IStorageFile File, List<Entry> Fresh)? _import;
 
     /// <summary>The vault was locked - the window goes back to the unlock screen, with the reason.</summary>
     public event Action<string?>? Locked;
@@ -161,6 +173,8 @@ public partial class VaultView : UserControl
     private void Choose(Entry? entry)
     {
         _chosen = entry;
+        _import = null;   // picking anything else leaves the import unasked
+        ImportPanel.IsVisible = false;
         CloseWarned = false;   // runs after every save and every move to another credential
         ConfirmDelete.IsVisible = false;
         Details.IsVisible = entry is not null;
@@ -318,6 +332,200 @@ public partial class VaultView : UserControl
         Say($"{what} copied - the clipboard clears in {Program.Settings.ClearClipboardAfterSeconds} seconds.{GuiClipboard.Limit}", bad: false);
     }
 
+    // ---- importing and backing up ----
+
+    /// <summary>
+    /// The idle lock waits while a file picker owns the screen: the clicks and keys that count as use
+    /// never reach this window then, and on Windows the vault locked behind an open Back up dialog.
+    /// The stick and the screen lock still lock it. A backup is written all the same (it needs no
+    /// key); an import is dropped, and says so - on the unlock screen, see Say.
+    /// </summary>
+    private async Task<T> WhileDialogIsUp<T>(Func<Task<T>> show)
+    {
+        _dialogUp = true;
+        try
+        {
+            return await show();
+        }
+        finally
+        {
+            _dialogUp = false;
+            _lastActive = DateTime.UtcNow;
+        }
+    }
+
+    /// <summary>
+    /// The backup is just the encrypted vault. That file plus your 12 words is a complete recovery -
+    /// no stick, no PC. Safe in a cloud folder because it is encrypted; copying the whole stick there
+    /// would not be: that hands over the stick's own key too.
+    /// </summary>
+    private async void OnBackup(object? sender, RoutedEventArgs e)
+    {
+        // What is being edited goes in first: else the backup was one save behind - and a lock behind the
+        // picker then saved the edit and said so, above "Backup saved", for a file without it. An edit that
+        // cannot be saved does not stop the backup (it needs no save), but the message says what it lacks.
+        var refused = SaveIfEdited();
+        if (refused is not null) Say(refused);   // said now too, in case the picker is cancelled
+        if (_window?.StorageProvider is not { CanSave: true } storage) { Say("This desktop offers no way to choose where to save."); return; }
+        byte[] vault;
+        string name;
+        try
+        {
+            vault = VaultStorage.ReadVault(_vault.StickRoot);
+            name = Recovery.SuggestBackupName(vault, DateTime.Now);   // reads the header: a stick damaged since unlock throws here
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            Say("Could not read your vault - is your stick still plugged in?");
+            return;
+        }
+
+        var file = await WhileDialogIsUp(() => storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save a backup of your vault",
+            SuggestedFileName = name,
+            DefaultExtension = "pv",
+            FileTypeChoices = [new FilePickerFileType("Threeward backup") { Patterns = ["*.pv"] }],
+        }));
+        // Even if the vault locked behind the picker: this is the encrypted file read before it opened,
+        // and writing it needs no key. Dropping it left people sure they had a backup they did not.
+        if (file is null) return;
+        if (file.TryGetLocalPath() is not { } path) { Say("Choose a folder on this computer for the backup."); return; }
+
+        try
+        {
+            Recovery.ExportBackup(vault, path);
+            Say(refused is null ? "Backup saved - that file plus your 12 words gets everything back, with no stick and no PC."
+                                : $"Backup saved, but without what you are editing - it could not be saved: {refused}", bad: refused is not null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"Could not save the backup there - {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Bring in a CSV exported from a browser or another password manager: one look first, then
+    /// everything goes in with one save, or none of it does.
+    /// </summary>
+    private async void OnImport(object? sender, RoutedEventArgs e)
+    {
+        if (SaveIfEdited() is { } refused) { Say(refused); return; }   // what is being edited first, as moving away does
+        if (_window?.StorageProvider is not { CanOpen: true } storage) { Say("This desktop offers no way to choose a file."); return; }
+
+        var files = await WhileDialogIsUp(() => storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Pick the file you exported from your browser or old password manager",
+            FileTypeFilter = [new FilePickerFileType("Password export") { Patterns = ["*.csv"] }, FilePickerFileTypes.All],
+        }));
+        if (files.Count == 0) return;
+
+        ImportFile found;
+        try
+        {
+            await using var stream = await files[0].OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            found = CsvImport.Read(await reader.ReadToEndAsync());
+        }
+        catch (InvalidDataException ex)
+        {
+            Say(ex.Message);   // says which format it is not, and what to export instead
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"Could not read that file - {ex.Message}");
+            return;
+        }
+
+        // After the read, not before: a lock while a big file was still being read dropped it unsaid.
+        if (_closed) { Say("The vault locked while you were choosing the file, so nothing was imported. Unlock and press Import again."); return; }
+
+        var fresh = CsvImport.NotAlreadyIn(found.Entries, _vault.Living);
+        _draft = null;   // a new credential nobody typed in - one typed in was saved above - goes, as on any move away
+        Choose(null);
+        Fill();   // nothing highlighted: the list kept the old one, and clicking it again did nothing
+        _import = (files[0], fresh);
+        ShowImport(files[0].Name, found, fresh);
+    }
+
+    private void ShowImport(string file, ImportFile found, List<Entry> fresh)
+    {
+        int count = fresh.Count, already = found.Entries.Count - count;
+        ImportTitle.Text = count == 0 ? "Nothing new to import" : $"{count} to import";
+        ImportSummary.Text =
+            (count == 0 ? $"Everything in {file} is already in your vault, so there is nothing new to bring in."
+             : already == 0 ? $"Found {Plural(count, "credential")} in {file}."
+             : $"Found {Plural(found.Entries.Count, "credential")} in {file}. "
+               + (already == 1 ? "1 is already in your vault, so it is left out." : $"{already} are already in your vault, so they are left out."))
+            // Said out loud, so nobody closes their old manager thinking their cards came across.
+            + (found.LeftOut > 0 ? $" {Plural(found.LeftOut, "other item")} {(found.LeftOut == 1 ? "stays" : "stay")} behind - "
+                                   + "cards, identities, folders or deleted items. Threeward holds logins and notes." : "")
+            + (count == 0 ? " Delete that file when you can - it holds every password in plain text." : "");
+
+        var names = fresh.Select(x => x.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        ImportNames.Text = names.Count == 0 ? "Nothing."
+            : string.Join("  ·  ", names.Take(12)) + (names.Count > 12 ? $"  ·  and {names.Count - 12} more" : "");
+
+        // Underscores doubled: a single one marks a keyboard shortcut and disappears - and Bitwarden and
+        // Proton both put them in their file names, the one name that has to be right here.
+        DeleteAfter.Content = $"Delete {file.Replace("_", "__")} afterwards";
+        DeleteAfter.IsChecked = true;   // ticked, as on Windows: the file holds every password in plain text
+        DeleteAfter.IsVisible = DeleteHint.IsVisible = count > 0;
+        ImportButton.Content = count == 0 ? "Import" : $"Import {count}";
+        ImportButton.IsEnabled = count > 0;
+        Pick.IsVisible = false;
+        ImportPanel.IsVisible = true;
+        Say("");
+    }
+
+    private async void OnImportConfirmed(object? sender, RoutedEventArgs e)
+    {
+        if (_import is not { } import || _closed) return;
+        string? warning;
+        try
+        {
+            warning = _vault.Add([.. import.Fresh]);
+        }
+        catch (SaveRefusedException refused)
+        {
+            Say(refused.Message);
+            return;
+        }
+
+        bool delete = DeleteAfter.IsChecked == true;
+        Choose(null);
+        Fill();
+        Status();
+
+        var imported = $"Imported {Plural(import.Fresh.Count, "credential")}";
+        var behind = warning is null ? "" : $" {warning}";
+        if (!delete)
+        {
+            Say($"{imported}. Delete the export file when you can - it holds every password in plain text.{behind}", bad: warning is not null);
+            return;
+        }
+
+        // Only once the import is safely saved, so a failed save never costs the file too.
+        try
+        {
+            await import.File.DeleteAsync();
+            Say($"{imported} and deleted the export file.{behind}", bad: warning is not null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Say($"{imported}, but could not delete the export file - delete it yourself: it holds every password in plain text.{behind}");
+        }
+    }
+
+    private void OnImportCancelled(object? sender, RoutedEventArgs e)
+    {
+        Choose(null);
+        Fill();
+    }
+
+    private static string Plural(int n, string one) => $"{n} {one}{(n == 1 ? "" : "s")}";
+
     // ---- locking ----
 
     private void OnLock(object? sender, RoutedEventArgs e) => Lock("Locked.");
@@ -325,6 +533,7 @@ public partial class VaultView : UserControl
     /// <summary>Every second: the countdown, and the reasons to lock - idle time, the stick, the screen.</summary>
     private void Watch()
     {
+        if (_dialogUp) _lastActive = DateTime.UtcNow;   // the idle clock waits for a file picker - see WhileDialogIsUp
         var idle = DateTime.UtcNow - _lastActive;
         var limit = TimeSpan.FromMinutes(Program.Settings.LockAfterMinutes);
         if (idle >= limit) { Lock($"Locked after {Program.Settings.LockAfterMinutes} minutes without use."); return; }
@@ -351,7 +560,11 @@ public partial class VaultView : UserControl
         Locked?.Invoke(why + how);
     }
 
-    public void Close() => _vault.Close();
+    public void Close()
+    {
+        _closed = true;
+        _vault.Close();
+    }
 
     private void Status() => Detail.Text = $"{_vault.StickRoot}  ·  {_vault.Living.Count()} credential(s)";
 
@@ -359,6 +572,12 @@ public partial class VaultView : UserControl
 
     internal void Say(string text, bool bad = true)
     {
+        // Locked behind a file picker: said on the screen that is up now, or nobody would see it.
+        if (_closed)
+        {
+            if (text.Length > 0 && _window is MainWindow main) main.SayLate(text, bad);
+            return;
+        }
         Message.Text = text;
         Message.Classes.Set("Bad", bad && text.Length > 0);
         Message.IsVisible = text.Length > 0;   // empty, screen readers announced it as "TextBlock"

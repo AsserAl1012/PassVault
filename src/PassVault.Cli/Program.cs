@@ -1,5 +1,6 @@
 using PassVault.Core.Config;
 using PassVault.Core.Crypto;
+using PassVault.Core.Import;
 using PassVault.Core.Machine;
 using PassVault.Core.Model;
 using PassVault.Core.Usb;
@@ -44,6 +45,9 @@ try
         "status" => Status(Drive(args)),
         "list" => List(Drive(args)),
         "add" => Add(Drive(args)),
+        "backup" => Backup(Drive(args), args.Length > 2 ? args[2] : null),
+        "import" => Import(Drive(args), args.Length > 2 ? args[2]
+                       : throw new ArgumentException("Which file? For example:  threeward import /media/you/STICK ~/Downloads/passwords.csv")),
         "forget" => Forget(),
         _ => Help(),
     };
@@ -74,6 +78,8 @@ static int Help()
           status <drive>    what is on that stick, and how this PC is set up
           list   <drive>    open the vault and show your credentials
           add    <drive>    open the vault and add one credential
+          backup <drive> [folder] save a copy of the encrypted vault - no PIN needed
+          import <drive> <file>   bring in a .csv from a browser or another password manager
           forget            undo this PC's setup (the vault is untouched)
           generate          print a new strong password
           config            show every setting, where the file is, and anything wrong in it
@@ -305,6 +311,90 @@ static int Add(string root)
     Console.WriteLine($"\nSaved. {vault.Living.Count()} credential(s), "
                       + (warning is null ? "on the stick and in the spare copy here." : "on the stick."));
     return 0;
+}
+
+/// <summary>
+/// The encrypted vault, copied where you say. That file plus your 12 words gets everything back
+/// with no stick and no PC - and making one needs no PIN, so a scheduled job can keep one fresh.
+/// </summary>
+static int Backup(string root, string? where)
+{
+    var vault = VaultStorage.ReadVault(root);
+    var name = Recovery.SuggestBackupName(vault, DateTime.Now);
+    // A name ending .pv is the file itself; anything else is a folder, made if missing. A folder that
+    // did not exist yet became the backup, with no .pv - hidden by the recovery picker, and written
+    // over by every run after.
+    var path = where is null ? name
+        : where.EndsWith(".pv", StringComparison.OrdinalIgnoreCase) ? where
+        : Path.Combine(Directory.CreateDirectory(where).FullName, name);
+    Recovery.ExportBackup(vault, path);
+    Console.WriteLine($"Backup saved: {Path.GetFullPath(path)}");
+    Console.WriteLine("That file plus your 12 words gets everything back, with no stick and no PC.");
+    return 0;
+}
+
+/// <summary>
+/// A CSV exported from a browser or another password manager: one look first - how many, and
+/// which - then everything goes in with one save, or none of it does. The file is read before the
+/// PIN is asked for, so a wrong file costs no try.
+/// </summary>
+static int Import(string root, string file)
+{
+    var found = CsvImport.Read(File.ReadAllText(file));
+    var (_, masterKey) = Open(root);
+    var vault = new OpenVault(MachineStore.DefaultFolder, root, masterKey);
+    try
+    {
+        var fresh = CsvImport.NotAlreadyIn(found.Entries, vault.Living);
+        int already = found.Entries.Count - fresh.Count;
+        Console.WriteLine($"\nFound {found.Entries.Count} in {Path.GetFileName(file)}"
+                          + (already > 0 ? $" - {already} already in your vault, left out." : "."));
+        if (found.LeftOut > 0)
+            Console.WriteLine($"{found.LeftOut} other item(s) stay behind - cards, identities, folders or deleted items. Threeward holds logins and notes.");
+        if (fresh.Count == 0)
+        {
+            Console.WriteLine($"Nothing new to import. Delete {file} when you can - it holds every password in plain text.");
+            return 0;
+        }
+
+        var names = fresh.Select(e => e.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var n in names.Take(12)) Console.WriteLine($"  {n}");
+        if (names.Count > 12) Console.WriteLine($"  and {names.Count - 12} more");
+
+        Console.Write($"\nImport {fresh.Count}? Type y: ");
+        if (ReadLineOrStop().Trim().ToLowerInvariant() != "y")
+        {
+            Console.WriteLine("Nothing imported.");
+            return 1;
+        }
+
+        var warning = vault.Add([.. fresh]);
+        if (warning is not null) Console.WriteLine($"\n{warning}");   // saved all the same - the stick has it
+        Console.WriteLine($"\nImported {fresh.Count}. {vault.Living.Count()} credential(s) now.");
+
+        // Only once the import is safely saved, so a failed save never costs the file too. The import
+        // is done whatever happens from here: a file that will not go is said plainly, not an error.
+        Console.Write($"{file} holds every password in plain text. Delete it now? Type y: ");
+        if (Console.ReadLine()?.Trim().ToLowerInvariant() != "y")
+        {
+            Console.WriteLine("Left where it is - delete it when you can.");
+            return 0;
+        }
+        try
+        {
+            File.Delete(file);
+            Console.WriteLine("Deleted.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"Could not delete it ({ex.Message}) - delete it yourself: it holds every password in plain text.");
+        }
+        return 0;
+    }
+    finally
+    {
+        vault.Close();
+    }
 }
 
 static int Forget()

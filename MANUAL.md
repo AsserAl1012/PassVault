@@ -299,12 +299,14 @@ Press **Save**.
 
 ### Bringing them in from a browser or another password manager
 
-In the Windows app:
-
 1. In your browser or old password manager, **export your passwords as a CSV file** — the table
    below says where.
 2. In Threeward, press **Import** and pick that file.
 3. Look over the names it found, leave **Delete … afterwards** ticked, and press **Import**.
+
+The Linux window app works the same way. In the terminal, type
+`threeward import /media/you/STICK ~/Downloads/passwords.csv`: it shows what it found, asks
+before it imports, then asks whether to delete the file.
 
 Good to know:
 
@@ -315,11 +317,9 @@ Good to know:
 - Nothing from a login is lost. The website address goes at the top of the notes. Two-factor
   secrets, extra usernames and custom fields go at the bottom.
 - **The export file holds every password in plain text.** Leave the box ticked and Threeward
-  deletes it once everything is safely saved. It does not go to the Recycle Bin.
+  deletes it once everything is safely saved. It does not go to the Recycle Bin (or the Linux
+  Trash).
 - Keep your old password manager until you have tried a few of your logins from Threeward.
-
-The Linux programs cannot import yet. Import on a Windows PC, and the stick then carries
-everything to Linux.
 
 | From | Where the export is |
 |---|---|
@@ -424,7 +424,11 @@ The same, with these differences:
   closing the window a second time throws that edit away. So make a new password only when you
   are ready to set it on the website. (The terminal app's **Cancel** does leave without saving.)
 - There are no site logos yet.
-- There is no Import or Back up button yet — see [Backing up](#backing-up).
+- **Import** and **Back up** are at the top right, as on Windows — see
+  [Bringing them in](#bringing-them-in-from-a-browser-or-another-password-manager) and
+  [Backing up](#backing-up). Their file picker is Threeward's own, not your desktop's: the
+  desktop's picker has to look inside a program to see who is asking, and Threeward does not let
+  other programs look inside it.
 
 ---
 
@@ -484,13 +488,15 @@ for example `/media/you/STICK` — `threeward find` shows it.
 | `threeward status <stick>` | What is on that stick, how this PC is set up, and how Threeward's [protections](#linuxs-extra-protections) stand |
 | `threeward list <stick>` | Open the vault and show your credentials |
 | `threeward add <stick>` | Open the vault and add one credential |
+| `threeward import <stick> <file>` | Bring in a CSV exported from a browser or another password manager — see [Bringing them in](#bringing-them-in-from-a-browser-or-another-password-manager) |
+| `threeward backup <stick> [folder]` | Save a backup file of your vault — into the folder you name (made if it is not there yet), or the one you are in. A name ending `.pv` is used as the file's own name. No PIN needed: the file is encrypted |
 | `threeward forget` | Undo this PC's setup. The vault on your stick is untouched, and so is the spare copy here. |
 | `threeward generate` | Print a new strong password |
 | `threeward config` | Show every setting, where the file is, and anything wrong in it |
 | `threeward config init` | Write a settings file with every setting explained |
 | `threeward help` | Show this list |
 
-Once this PC is set up, `list` and `add` ask for your PIN. Before that, and any time the PIN is
+Once this PC is set up, `list`, `add` and `import` ask for your PIN. Before that, and any time the PIN is
 switched off, they ask for your 12 words.
 
 Good to know:
@@ -582,7 +588,8 @@ seconds, and it always locks after 5 minutes.
 
 ## Backing up
 
-In the Windows app, press **Back up** and save the file somewhere.
+Press **Back up** (top right, once the vault is open) and save the file somewhere. In the
+terminal: `threeward backup /media/you/STICK ~/Documents`.
 
 That file **plus your 12 words** is a complete recovery. You do not need your stick or your
 PC — just those two things.
@@ -597,9 +604,6 @@ contain the USB secret, so a cloud breach gets a cloud provider nothing but nois
 Threeward also keeps a **spare copy** of your vault on each PC automatically, updated every
 time you unlock or save. That is what saves you if the stick snaps.
 
-**On Linux** there is no Back up button yet. The spare copy is the same kind of file as a
-backup, though: copy `~/.local/share/threeward/vault.pv` somewhere safe, and with your 12 words
-it works as a backup file. (Only that file — never the stick's `keyfile.pvk`.)
 
 ---
 
@@ -672,7 +676,8 @@ the PIN is switched back on.
 
 ### I lost my stick / it broke / it was stolen
 
-In the Windows app, press **Stick lost, stolen or broken?** at the bottom of the unlock screen.
+In the window app — Windows or Linux — press **Stick lost, stolen or broken?** at the bottom of
+the unlock screen.
 
 It walks you through five steps:
 
@@ -687,9 +692,7 @@ It walks you through five steps:
 
 The old stick becomes a dead key the moment this finishes, even if somebody else has it.
 
-**The Linux programs cannot do this yet.** Use a Windows PC with Threeward on it. If your newest
-vault is on a Linux PC, copy its spare copy, `~/.local/share/threeward/vault.pv`, to the Windows
-PC and choose **Use a backup file instead**.
+The terminal app cannot do this. Use the window app, `threeward-gui`.
 
 ### Why does it want me to change my passwords after a theft?
 
@@ -719,7 +722,7 @@ again and choose a new PIN. Your vault is untouched.
 Your vault is still there. In order:
 
 1. Try your **12 words** instead of the PIN
-2. Try the **spare copy** — in the Windows app, press **Stick lost, stolen or broken?**, which
+2. Try the **spare copy** — in the window app, press **Stick lost, stolen or broken?**, which
    finds it
 3. Try a **backup file** — the same screen has **Use a backup file instead**
 

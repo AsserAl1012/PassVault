@@ -34,9 +34,20 @@ public partial class MainWindow : Window
         _vault = null;
         var unlock = new UnlockView();
         unlock.Opened += ShowVault;
+        unlock.RecoveryAsked += ShowRecovery;
         Host.Content = unlock;
         if (why is not null) unlock.SayFirst(why, bad: false);
     }
+
+    private void ShowRecovery()
+    {
+        var recovery = new RecoveryView();
+        recovery.Done += () => ShowUnlock(null);
+        Host.Content = recovery;
+    }
+
+    /// <summary>Said by the vault after it locked: a file picker it opened came back later. See VaultView.Say.</summary>
+    internal void SayLate(string text, bool bad) => (Host.Content as UnlockView)?.SayFirst(text, bad);
 
     private void ShowVault(OpenVault vault, string? notice)
     {
@@ -55,6 +66,12 @@ public partial class MainWindow : Window
     {
         if (_closingForReal) return;
         e.Cancel = true;
+
+        if (Host.Content is RecoveryView recovery && recovery.HoldClose() is { } wait)
+        {
+            recovery.Say(wait);
+            return;
+        }
 
         if (_vault?.SaveIfEdited() is { } refused && !_vault.CloseWarned)
         {

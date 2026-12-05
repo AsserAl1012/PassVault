@@ -491,6 +491,9 @@ never leaves a crash dump (which would hold your passwords, in a folder you can 
    so started from there no restart is needed.
 2. Then Threeward **marks itself undumpable** (`prctl(PR_SET_DUMPABLE, 0)`): your other
    programs cannot read its memory or attach a debugger, and Linux writes no crash dump.
+   The desktop's file picker (the XDG portal) is shut out too — it opens `/proc/PID/root` to
+   see who is asking, and refuses when it cannot. So the window app uses Avalonia's own file
+   picker, drawn inside Threeward: nothing outside learns which file was picked either.
 3. Once the settings are read it tidies away the socket files the first start left behind, and
    reports anything that went wrong: the restart failed, Linux refused, a program is already
    attached (hiding does not throw out one that is already in), or `LD_PRELOAD`,

@@ -190,9 +190,9 @@ GNOME desktop with a TPM.
 ## The terminal app
 
 `threeward` (`src/PassVault.Cli`) does the everyday work of the window apps without a window, on
-Windows and on Linux: set up a stick and a PC, open the vault, add, change and delete. Import,
-Back up and replacing a stick are in the Windows window app only. Useful for testing, scripting
-and setting up a stick quickly.
+Windows and on Linux: set up a stick and a PC, open the vault, add, change and delete, import and
+back up. Replacing a stick is in the window apps only. Useful for testing, scripting and setting
+up a stick quickly.
 
 ```bash
 dotnet run --project src/PassVault.Cli -- find              # list the sticks Threeward can see
@@ -201,6 +201,8 @@ dotnet run --project src/PassVault.Cli -- enrol  "E:\"      # set this PC up: 12
 dotnet run --project src/PassVault.Cli -- status "E:\"      # what is on the stick and on this PC
 dotnet run --project src/PassVault.Cli -- list   "E:\"      # show credentials
 dotnet run --project src/PassVault.Cli -- add    "E:\"      # add one
+dotnet run --project src/PassVault.Cli -- import "E:\" passwords.csv   # bring in a browser's export
+dotnet run --project src/PassVault.Cli -- backup "E:\" D:\backups      # save a backup file, no PIN
 dotnet run --project src/PassVault.Cli -- forget            # undo this PC's setup
 dotnet run --project src/PassVault.Cli -- generate          # print a new strong password
 dotnet run --project src/PassVault.Cli -- config            # every setting, where the file is, anything wrong in it
@@ -210,7 +212,8 @@ dotnet run --project src/PassVault.Cli -- config init       # write the settings
 On Linux the stick is a folder, such as `"/media/you/STICK"`. There, `status` also says how the
 protections stand right now, asked of Linux itself.
 
-`list` and `add` use your PIN if the PC is set up, and your 12 words if it is not.
+`list`, `add` and `import` use your PIN if the PC is set up, and your 12 words if it is not.
+`import` reads the file before it asks, so a wrong file never costs a PIN try.
 
 `--set key=value` changes one setting for one run. It can go anywhere on the line, as many
 times as you like: `--set generator.length=32`. The settings, their defaults and their safe

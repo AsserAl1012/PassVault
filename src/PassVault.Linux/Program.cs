@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Dialogs;
 using PassVault.Core.Config;
 using PassVault.Core.Machine;
 using PassVault.Core.Usb;
+
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
 
 namespace PassVault.Linux;
 
@@ -48,9 +51,12 @@ internal static class Program
     /// where there is not, or when asked for: Avalonia speaks to screen readers (AT-SPI) only from
     /// X11, and on Wayland PassVault was silent to them.
     /// </summary>
+    /// Avalonia's own file chooser, not the desktop's: the desktop portal must look into /proc/PID/root
+    /// to see who is asking, the hidden start (no dumping) shuts it out, and Back up crashed the app.
+    /// This way no other program learns which file was picked either.
     public static AppBuilder BuildAvaloniaApp()
     {
-        var app = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        var app = AppBuilder.Configure<App>().UsePlatformDetect().UseManagedSystemDialogs().LogToTrace();
         return X11 ? app : app.UseWaylandWithFallback();   // the fallback goes after the platform detection
     }
 
